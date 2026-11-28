@@ -15,6 +15,9 @@ export {
   requestAnalysis,
   updateOpportunityFields,
   upsertExecution,
+  expireOverdueOpportunities,
+  appendExpiringEvents,
+  rescoreAllScores,
   type EditableFields,
   type ExecutionInput,
 } from './domain/services';
@@ -36,6 +39,7 @@ export {
   PAUSE_REASON_BY_CODE,
 } from './domain/collection-state';
 export { findRecentItems, touchOpportunitiesLastSeen } from './db/collected-items';
+export { applyDataRetention, type RetentionResult } from './db/retention';
 export { computeActual, type ActualResult } from './scoring/actual';
 export type { OpportunityExecution } from './db';
 export {
