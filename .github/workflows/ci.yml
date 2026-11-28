@@ -40,6 +40,9 @@ jobs:
       - name: Generate Prisma client
         run: pnpm generate
 
+      - name: Install Playwright Chromium
+        run: pnpm --filter @os/collectors exec playwright install --with-deps chromium
+
       - name: Migrate test database
         run: pnpm --filter @os/core exec prisma migrate deploy
         env:
