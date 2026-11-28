@@ -11,6 +11,10 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@os/shared": "workspace:*"
+    "@os/core": "workspace:*",
+    "@os/shared": "workspace:*",
+    "cheerio": "1.2.0",
+    "fastify": "5.12.8",
+    "playwright": "1.65.1"
   }
 }

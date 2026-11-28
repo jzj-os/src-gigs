@@ -11,11 +11,13 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@os/core": "workspace:*",
     "@os/collectors": "workspace:*",
-    "@os/shared": "workspace:*"
+    "@os/core": "workspace:*",
+    "@os/shared": "workspace:*",
+    "commander": "15.1.0"
   },
   "devDependencies": {
+    "pino": "10.4.0",
     "tsx": "4.23.15"
   }
 }

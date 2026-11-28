@@ -7,11 +7,7 @@ export { PG_BOSS_SCHEMA, createBoss, destroyBoss, enqueue, type Boss } from './q
 export { scoreDevelopment, scoreAutomation, type ScoringInput } from './scoring';
 export { SCORING_CODE_VERSION } from './scoring/version';
 
-export {
-  getOpportunityDetail,
-  getOpportunityStatus,
-  listOpportunities,
-} from './db';
+export { getOpportunityDetail, getOpportunityStatus, listOpportunities } from './db';
 export { getDashboardCounts, startOfChinaDay } from './db';
 export {
   changeStatus,
@@ -24,5 +20,21 @@ export {
 } from './domain/services';
 export type { DomainCtx } from './domain/services/ctx';
 export { readSettings, saveSettings, type Settings } from './domain/settings';
+// 06-collector.md §3：Adapter 的 normalize() 使用 core 的标准化函数
+export {
+  cleanText,
+  normalizeTags,
+  parseBudget,
+  parseChineseDate,
+  parseDuration,
+} from './domain/normalize';
+export { ingestCollected, type IngestStats } from './domain/ingest';
+export {
+  clearSourcePause,
+  recordCollectionFailure,
+  recordCollectionSuccess,
+  PAUSE_REASON_BY_CODE,
+} from './domain/collection-state';
+export { findRecentItems, touchOpportunitiesLastSeen } from './db/collected-items';
 export { computeActual, type ActualResult } from './scoring/actual';
 export type { OpportunityExecution } from './db';

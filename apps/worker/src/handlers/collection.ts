@@ -1,0 +1,291 @@
+import type { createLogger } from '@os/core';
+
+import type { Boss, CollectionPayload, Db, DomainCtx } from '@os/core';
+import {
+  AppError,
+  findRecentItems,
+  ingestCollected,
+  recordCollectionFailure,
+  recordCollectionSuccess,
+  touchOpportunitiesLastSeen,
+} from '@os/core';
+import type { RawListItem, SafeContext, SourceAdapter } from '@os/collectors';
+import {
+  ADAPTER_NOT_FOUND,
+  PAGE_LIMIT_REACHED_CODE,
+  PAUSING_ERROR_CODES,
+  SESSION_EXPIRED,
+  getAdapter,
+  type BrowserManager,
+} from '@os/collectors';
+import { SourceConfigSchema, type SourceConfig } from '@os/shared';
+
+// 06-collector.md §4：采集流程。
+// 1. 读取来源（schedule 触发时未启用或已暂停 → 结束 §4.1）
+// 2. insert collection_task(running)
+// 3. withContext：会话检查 → 单链接模式 / 列表 + 详情
+// 4. 更新任务状态与统计（detailFailed>0 → partial）
+// 5. 成功/失败处理（06 §6）
+export interface CollectionHandlerDeps {
+  readonly db: Db;
+  readonly boss: Boss | null;
+  readonly log: ReturnType<typeof createLogger>;
+  readonly browserManager: BrowserManager;
+  readonly now?: () => Date;
+}
+
+export type CollectionHandler = (payload: CollectionPayload) => Promise<void>;
+
+export function createCollectionHandler(deps: CollectionHandlerDeps): CollectionHandler {
+  return async (payload) => {
+    const now = deps.now ?? (() => new Date());
+    const source = await deps.db.source.findUnique({ where: { code: payload.sourceCode } });
+    if (source === null) {
+      deps.log.warn({ sourceCode: payload.sourceCode }, 'collection: 来源不存在，跳过');
+      return;
+    }
+    if (payload.trigger === 'schedule' && (!source.enabled || source.pausedReason !== null)) {
+      deps.log.info({ sourceCode: payload.sourceCode }, 'collection: 来源未启用或已暂停，跳过');
+      return;
+    }
+    const config = SourceConfigSchema.parse(source.config);
+    const task = await deps.db.collectionTask.create({
+      data: { sourceId: source.id, trigger: payload.trigger, status: 'running' },
+    });
+    try {
+      const stats = await runCollection(deps, source.code, config, payload, now);
+      const status = stats.detailFailed > 0 ? ('partial' as const) : ('succeeded' as const);
+      await deps.db.collectionTask.update({
+        where: { id: task.id },
+        data: { ...stats, status, finishedAt: now() },
+      });
+      await recordCollectionSuccess(deps.db, source.code, now());
+    } catch (error) {
+      const appError = toAppError(error);
+      await deps.db.collectionTask.update({
+        where: { id: task.id },
+        data: {
+          status: 'failed',
+          errorCode: appError.code,
+          errorMessage: appError.message,
+          finishedAt: now(),
+        },
+      });
+      await recordCollectionFailure(deps.db, source.code, {
+        errorCode: appError.code,
+        message: appError.message,
+        retryable: appError.retryable,
+      });
+      throw error;
+    }
+  };
+}
+
+function toAppError(error: unknown): AppError {
+  return error instanceof AppError
+    ? error
+    : new AppError('COLLECTION_ERROR', String(error), { retryable: false });
+}
+
+// ---------- 采集主体（06 §4.3） ----------
+
+interface RunStats {
+  itemsFound: number;
+  itemsCreated: number;
+  itemsUpdated: number;
+  itemsSkipped: number;
+  detailFailed: number;
+  pagesVisited: number;
+}
+
+const RECENT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+async function runCollection(
+  deps: CollectionHandlerDeps,
+  sourceCode: string,
+  config: SourceConfig,
+  payload: CollectionPayload,
+  now: () => Date,
+): Promise<RunStats> {
+  const stats: RunStats = {
+    itemsFound: 0,
+    itemsCreated: 0,
+    itemsUpdated: 0,
+    itemsSkipped: 0,
+    detailFailed: 0,
+    pagesVisited: 0,
+  };
+  const adapter = getAdapterFor(sourceCode);
+  const domainCtx = {
+    db: deps.db,
+    boss: deps.boss,
+    actor: 'collector',
+    now,
+  };
+  await deps.browserManager.withContext(
+    sourceCode,
+    {
+      headed: false,
+      rateLimit: {
+        minIntervalMs: config.minIntervalMs,
+        maxPagesPerRun: config.maxPagesPerRun,
+      },
+    },
+    async (ctx) => {
+      await checkSession(deps, adapter, ctx, stats);
+      if (payload.url !== undefined) {
+        await collectSingleUrl(adapter, ctx, domainCtx, sourceCode, payload.url, stats, now);
+        return;
+      }
+      const items = await collectListPages(adapter, ctx, config, stats);
+      stats.itemsFound = items.length;
+      await collectDetails(deps, adapter, ctx, domainCtx, sourceCode, items, stats, now);
+    },
+  );
+  return stats;
+}
+
+function getAdapterFor(sourceCode: string): SourceAdapter {
+  const adapter = getAdapter(sourceCode);
+  if (adapter === null) {
+    throw new AppError(ADAPTER_NOT_FOUND, `来源没有可用的采集适配器：${sourceCode}`);
+  }
+  return adapter;
+}
+
+// 06 §4.3a：会话检查。未登录抛 SESSION_EXPIRED，更新 session_status。
+async function checkSession(
+  deps: CollectionHandlerDeps,
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  stats: RunStats,
+): Promise<void> {
+  const page = await ctx.fetchHtml(adapter.sessionCheckUrl);
+  stats.pagesVisited += 1;
+  const loggedIn = adapter.isLoggedIn(page.html);
+  await deps.db.source.update({
+    where: { code: adapter.sourceCode },
+    data: { sessionStatus: loggedIn ? 'logged_in' : 'logged_out' },
+  });
+  if (!loggedIn) {
+    throw new AppError(SESSION_EXPIRED, '登录已失效');
+  }
+}
+
+// 06 §4.3b：手动录入链接模式。
+async function collectSingleUrl(
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  domainCtx: DomainCtx,
+  sourceCode: string,
+  url: string,
+  stats: RunStats,
+  now: () => Date,
+): Promise<void> {
+  const page = await ctx.fetchHtml(url);
+  stats.pagesVisited += 1;
+  const detail = adapter.parseDetail(page.html, page.url);
+  const normalized = adapter.normalize(null, detail, now());
+  stats.itemsFound = 1;
+  const s = await ingestCollected(domainCtx, sourceCode, [normalized]);
+  stats.itemsCreated += s.created;
+  stats.itemsUpdated += s.updated;
+  stats.itemsSkipped += s.skipped;
+  stats.detailFailed += s.detailFailed;
+}
+
+// 06 §4.3c：抓取全部列表页，合并去重并截断到 maxItemsPerRun。
+async function collectListPages(
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  config: SourceConfig,
+  stats: RunStats,
+): Promise<RawListItem[]> {
+  const items: RawListItem[] = [];
+  for (const listUrl of config.listUrls) {
+    try {
+      const page = await ctx.fetchHtml(listUrl);
+      stats.pagesVisited += 1;
+      items.push(...adapter.parseList(page.html, page.url));
+    } catch (error) {
+      if (isPageLimitReached(error)) {
+        break;
+      }
+      throw error;
+    }
+  }
+  const unique = new Map<string, RawListItem>();
+  for (const item of items) {
+    if (!unique.has(item.externalId)) {
+      unique.set(item.externalId, item);
+    }
+  }
+  return [...unique.values()].slice(0, config.maxItemsPerRun);
+}
+
+// 06 §4.3d：逐条抓取详情并入库。可重试的单条失败 detailFailed++ 继续；
+// 不可重试错误直接中止；达到导航上限正常收尾。
+async function collectDetails(
+  deps: CollectionHandlerDeps,
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  domainCtx: DomainCtx,
+  sourceCode: string,
+  items: readonly RawListItem[],
+  stats: RunStats,
+  now: () => Date,
+): Promise<void> {
+  const sourceId = await sourceIdOf(deps, sourceCode);
+  const recent = await findRecentItems(
+    deps.db,
+    sourceId,
+    items.map((item) => item.externalId),
+    new Date(now().getTime() - RECENT_WINDOW_MS),
+  );
+  const recentIds = new Set(recent.map((row) => row.externalId));
+  for (const item of items) {
+    if (recentIds.has(item.externalId)) {
+      stats.itemsSkipped += await touchOpportunitiesLastSeen(
+        deps.db,
+        sourceId,
+        [item.externalId],
+        now(),
+      );
+      continue;
+    }
+    try {
+      const page = await ctx.fetchHtml(item.url);
+      stats.pagesVisited += 1;
+      const detail = adapter.parseDetail(page.html, page.url);
+      const normalized = adapter.normalize(item, detail, now());
+      const s = await ingestCollected(domainCtx, sourceCode, [normalized]);
+      stats.itemsCreated += s.created;
+      stats.itemsUpdated += s.updated;
+      stats.itemsSkipped += s.skipped;
+    } catch (error) {
+      if (isPageLimitReached(error)) {
+        break;
+      }
+      if (isPausingError(error)) {
+        throw error;
+      }
+      stats.detailFailed += 1;
+      deps.log.warn({ sourceCode, url: item.url }, 'collection: 单条详情失败');
+    }
+  }
+}
+
+function isPageLimitReached(error: unknown): boolean {
+  return error instanceof AppError && error.code === PAGE_LIMIT_REACHED_CODE;
+}
+
+function isPausingError(error: unknown): boolean {
+  return (
+    error instanceof AppError && (PAUSING_ERROR_CODES as readonly string[]).includes(error.code)
+  );
+}
+
+async function sourceIdOf(deps: CollectionHandlerDeps, sourceCode: string): Promise<string> {
+  const source = await deps.db.source.findUniqueOrThrow({ where: { code: sourceCode } });
+  return source.id;
+}
