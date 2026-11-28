@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { DECISION_REASONS } from './enums';
+import { OpportunityStatusSchema } from './api/opportunities';
+import { DECISION_REASONS, STATUS_TRANSITIONS } from './enums';
 
 describe('DECISION_REASONS', () => {
   it('rejected 的原因为 03 §1.3 定义的 8 项', () => {
@@ -25,5 +26,25 @@ describe('DECISION_REASONS', () => {
   it('accepted 与 completed 不需要原因', () => {
     expect(Object.keys(DECISION_REASONS)).not.toContain('accepted');
     expect(Object.keys(DECISION_REASONS)).not.toContain('completed');
+  });
+});
+
+describe('STATUS_TRANSITIONS', () => {
+  it('覆盖 OpportunityStatusSchema 的全部状态', () => {
+    const statuses = OpportunityStatusSchema.options;
+    expect(Object.keys(STATUS_TRANSITIONS).sort()).toEqual([...statuses].sort());
+  });
+
+  it('与 03 §1.1 状态机一致', () => {
+    expect(STATUS_TRANSITIONS.new).toEqual([
+      'following',
+      'watching',
+      'rejected',
+      'accepted',
+      'expired',
+    ]);
+    expect(STATUS_TRANSITIONS.completed).toEqual([]);
+    expect(STATUS_TRANSITIONS.rejected).toEqual(['watching']);
+    expect(STATUS_TRANSITIONS.expired).toEqual(['following']);
   });
 });

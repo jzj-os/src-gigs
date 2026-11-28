@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { RecommendationSchema } from '../schemas/score';
+
 // 07-api.md §3.1：商机 API 请求 schema，前后端共用。
 // 时间一律 ISO 8601 UTC 字符串，金额字段以 Cents 结尾（整数，分）。
 
@@ -50,6 +52,7 @@ export const ListOpportunitiesQuerySchema = z.object({
     z.array(OpportunityStatusSchema).default(['new', 'following', 'watching']),
   ),
   analysisStatus: arrayOf(AnalysisStatusSchema),
+  recommendation: arrayOf(RecommendationSchema),
   scoreMin: z.coerce.number().min(0).max(100).optional(),
   includeExcluded: boolParam.default(false),
   sort: OpportunitySortSchema.default('priority'),

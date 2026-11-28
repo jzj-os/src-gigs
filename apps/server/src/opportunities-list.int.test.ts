@@ -258,6 +258,12 @@ describe('GET /api/v1/opportunities（集成）', () => {
     expect(body.data[0].title).toBe('已拒绝的低价单');
   });
 
+  it('recommendation 多选过滤（重复同名参数）', async () => {
+    const { body } = await list('?recommendation=strong_yes&recommendation=yes');
+    const recs = body.data.map((o: { latestRecommendation: string | null }) => o.latestRecommendation);
+    expect([...recs].sort()).toEqual(['strong_yes', 'yes']);
+  });
+
   it('analysisStatus 过滤', async () => {
     const { body } = await list('?analysisStatus=needs_review');
     expect(body.meta.total).toBe(1);

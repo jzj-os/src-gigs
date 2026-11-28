@@ -71,7 +71,8 @@ export {
   type IntegrationTopQuery,
 } from './api/integrations';
 export { DashboardCountsSchema, type DashboardCounts } from './api/dashboard';
-export { DECISION_REASONS, type DecisionReason, type DecisionReasonStatus } from './enums';
+export { DECISION_REASONS, STATUS_TRANSITIONS } from './enums';
+export type { DecisionReason, DecisionReasonStatus } from './enums';
 export {
   matchSourceUrl,
   parseExternalId,
