@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   AppError,
   computeActual,
+  enqueue,
   createManualOpportunity,
   getOpportunityDetail,
   listOpportunities,
@@ -16,6 +17,7 @@ import {
   apiSuccess,
   CreateOpportunityRequestSchema,
   ListOpportunitiesQuerySchema,
+  matchSourceUrl,
   type NormalizedOpportunity,
   type UpdateOpportunityRequest,
   UpdateOpportunityRequestSchema,
@@ -44,11 +46,40 @@ export function registerOpportunityRoutes(app: FastifyInstance, ctx: DomainCtx):
     { schema: { body: CreateOpportunityRequestSchema } },
     async (req, reply) => {
       const body = CreateOpportunityRequestSchema.parse(req.body);
-      // TODO(T-14): url 采集流程实现后改为入队 collect
       if (body.kind === 'url') {
-        throw new AppError('URL_NOT_COLLECTABLE', 'URL 录入暂未支持，请使用文本或表单录入', {
-          httpStatus: 422,
+        // 06 §8：用 shared 的 URL 规则匹配来源（server 不 import collectors）
+        const match = matchSourceUrl(body.url);
+        if (match === null) {
+          throw new AppError('URL_NOT_COLLECTABLE', '无法识别的链接，请改用粘贴文本录入', {
+            httpStatus: 422,
+          });
+        }
+        const source = await ctx.db.source.findUnique({ where: { code: match.sourceCode } });
+        if (source === null || !source.enabled) {
+          throw new AppError(
+            'URL_NOT_COLLECTABLE',
+            `来源未启用：${match.sourceCode}，请先在来源管理页启用`,
+            {
+              httpStatus: 422,
+            },
+          );
+        }
+        if (source.sessionStatus !== 'logged_in') {
+          throw new AppError(
+            'URL_NOT_COLLECTABLE',
+            `来源未登录或会话失效：${source.name}，请在运行 worker 的电脑上执行 pnpm cli source:login ${source.code}`,
+            { httpStatus: 422 },
+          );
+        }
+        if (ctx.boss === null) {
+          throw new AppError('INTERNAL_ERROR', '任务队列不可用', { httpStatus: 500 });
+        }
+        await enqueue(ctx.boss, 'collection', {
+          sourceCode: match.sourceCode,
+          trigger: 'url',
+          url: body.url,
         });
+        return reply.status(202).send(apiSuccess({ queued: true }));
       }
       const input = body.kind === 'text' ? fromText(body.text) : fromFields(body);
       // 07 §3.1：analyze 默认 true
@@ -59,15 +90,19 @@ export function registerOpportunityRoutes(app: FastifyInstance, ctx: DomainCtx):
     },
   );
 
-  app.get(`${API_PREFIX}/opportunities/:id`, { schema: { params: IdParamsSchema } }, async (req) => {
-    const { id } = IdParamsSchema.parse(req.params);
-    const detail = await getOpportunityDetail(ctx.db, id);
-    if (detail === null) {
-      throw new AppError('OPPORTUNITY_NOT_FOUND', `商机不存在：${id}`, { httpStatus: 404 });
-    }
-    const execution = detail.execution === null ? null : withActuals(detail.execution);
-    return apiSuccess({ ...detail, execution });
-  });
+  app.get(
+    `${API_PREFIX}/opportunities/:id`,
+    { schema: { params: IdParamsSchema } },
+    async (req) => {
+      const { id } = IdParamsSchema.parse(req.params);
+      const detail = await getOpportunityDetail(ctx.db, id);
+      if (detail === null) {
+        throw new AppError('OPPORTUNITY_NOT_FOUND', `商机不存在：${id}`, { httpStatus: 404 });
+      }
+      const execution = detail.execution === null ? null : withActuals(detail.execution);
+      return apiSuccess({ ...detail, execution });
+    },
+  );
 
   app.patch(
     `${API_PREFIX}/opportunities/:id`,
