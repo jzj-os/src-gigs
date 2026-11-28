@@ -12,6 +12,11 @@ export async function clearQueue(db: Db): Promise<void> {
   await db.$executeRawUnsafe('TRUNCATE pgboss.job');
 }
 
+// 清空 pg-boss 的定时表（T-19 来源 cron 同步测试用）
+export async function clearSchedules(db: Db): Promise<void> {
+  await db.$executeRawUnsafe('TRUNCATE pgboss.schedule');
+}
+
 export async function clearTables(db: Db): Promise<void> {
   await db.executionRecord.deleteMany();
   await db.score.deleteMany();
