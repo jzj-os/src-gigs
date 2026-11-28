@@ -1,0 +1,37 @@
+{
+  "name": "order-scout",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,worker,web -c blue,green,magenta \"pnpm --filter @os/server dev\" \"pnpm --filter @os/worker dev\" \"pnpm --filter @os/web dev\"",
+    "start:server": "pnpm --filter @os/server start",
+    "start:worker": "pnpm --filter @os/worker start",
+    "cli": "pnpm --filter @os/worker cli",
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:int": "vitest run --project int",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "pnpm --filter @os/web test:e2e",
+    "check": "pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "concurrently": "10.0.7",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

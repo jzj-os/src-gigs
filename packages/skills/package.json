@@ -1,0 +1,7 @@
+{
+  "name": "@os/skills",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "//": "只读资源包：Markdown 提示词（SKILL.md、rubric.md、system.md）。无代码，T-10 落地"
+}
