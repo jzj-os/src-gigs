@@ -46,6 +46,10 @@ export {
 } from './agent';
 export { createPiLlmClient, type LlmClient, type LlmConfig } from './agent/llm-client';
 export { extractJson } from './agent/json-extract';
+export { promptHash } from './agent/run-structured';
 export type { AgentRun, RunMeta } from './agent/run-structured';
 export { buildUserPrompt } from './agent/prompt-builder';
 export type { LoadedSkill, SkillId } from './agent/skills-loader';
+export type { Opportunity, Prisma } from './generated/client';
+export { prefilter, type PrefilterResult } from './domain/prefilter';
+export { appendEvent } from './events/outbox';
