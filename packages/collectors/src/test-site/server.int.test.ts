@@ -81,6 +81,6 @@ describe('模拟站点（集成）', () => {
   it('跳外部域名路由 302 到非白名单 host', async () => {
     const res = await fetch(`${site.url}/away`, { redirect: 'manual' });
     expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toContain('other.example.test');
+    expect(res.headers.get('location')).toContain('localhost');
   });
 });

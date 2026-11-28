@@ -52,11 +52,12 @@ export function createTestSiteAdapter(baseUrl: string): SourceAdapter {
     $(TEST_SITE_SELECTORS.item).each((_, element) => {
       const href = $(element).find(TEST_SITE_SELECTORS.itemLink).attr('href') ?? '';
       const title = cleanText($(element).find(TEST_SITE_SELECTORS.itemTitle).text());
-      const externalId = parseExternalId(href);
+      const absoluteUrl = new URL(href, pageUrl).toString();
+      const externalId = parseExternalId(absoluteUrl);
       if (externalId === null || title === '') return;
       items.push({
         externalId,
-        url: new URL(href, pageUrl).toString(),
+        url: absoluteUrl,
         title,
         budgetText: textOrUndefined($, $(element).find(TEST_SITE_SELECTORS.itemBudget).text()),
       });
