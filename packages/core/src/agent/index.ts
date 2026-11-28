@@ -1,5 +1,5 @@
 // 05-agent.md §3: ScoutAgentService facade. No tools are passed to the LLM.
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import {
   AutomationAnalysisSchema,

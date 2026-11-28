@@ -7,7 +7,7 @@ import type { SkillId } from '../skills-loader';
 export type FakeResponse =
   | string
   | {
-      text: string;
+      text?: string;
       stopReason?: LlmCompleteResult['stopReason'];
       errorMessage?: string;
       usage?: { inputTokens: number; outputTokens: number; costUsd: number };
@@ -30,8 +30,8 @@ export type FakeLlm = LlmClient & {
 
 // 按 system 中出现的 skill 名（最长优先）匹配预设脚本
 function matchSkill(system: string, scripted: Partial<Record<SkillId, unknown>>): SkillId {
-  const ids = Object.keys(scripted).sort((a, b) => b.length - a.length);
-  const hit = ids.find((id) => system.includes(id));
+  const ids = Object.keys(scripted) as SkillId[];
+  const hit = ids.filter((id) => system.includes(id)).sort((a, b) => b.length - a.length)[0];
   if (hit === undefined) {
     throw new Error(
       `FakeLlm: system prompt did not contain any scripted skill name (${ids.join(', ')})`,
@@ -66,7 +66,7 @@ export function createFakeLlm(scripts: Partial<Record<SkillId, FakeResponse[]>>)
         throw new Error(res.networkError);
       }
       return {
-        text: res.text,
+        text: res.text ?? '',
         stopReason: res.stopReason ?? 'stop',
         errorMessage: res.errorMessage,
         usage: res.usage ?? { ...DEFAULT_USAGE },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AutomationAnalysisSchema, ClassificationSchema, ProjectAnalysisSchema } from '@os/shared';
+import { AutomationAnalysisSchema, ProjectAnalysisSchema } from '@os/shared';
 
 import { createScoutAgent, type AnalysisContext } from './index';
 import { createFakeLlm } from './testing/fake-llm';

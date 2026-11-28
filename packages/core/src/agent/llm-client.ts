@@ -1,5 +1,5 @@
 // 05-agent.md §3/§7: isolate pi-ai. This file is the only one importing pi-ai.
-import { complete, type Model } from '@mariozechner/pi-ai';
+import { complete, type AssistantMessage, type Model, type UserMessage } from '@mariozechner/pi-ai';
 
 import { AppError } from '../errors';
 
@@ -9,6 +9,7 @@ export type LlmConfig = {
   provider: string;
   baseUrl: string | null;
   modelId: string | null;
+  apiKey: string | null;
   maxOutputTokens: number;
   timeoutMs: number;
   costInputPerMTok: number;
@@ -41,6 +42,36 @@ export interface LlmClient {
 // 设计未覆盖：pi-ai 的 Model.contextWindow 为必填字段。
 // 单轮调用不依赖它，取常见大窗口常量。
 const DEFAULT_CONTEXT_WINDOW = 200000;
+
+const EMPTY_USAGE = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
+function toPiMessage(
+  m: { role: 'user' | 'assistant'; content: string },
+  meta: { api: string; provider: string; model: string },
+): UserMessage | AssistantMessage {
+  if (m.role === 'assistant') {
+    // pi-ai providers only read content when replaying assistant turns; the
+    // remaining fields are required by the type but never serialized back.
+    return {
+      role: 'assistant',
+      content: [{ type: 'text', text: m.content }],
+      api: meta.api,
+      provider: meta.provider,
+      model: meta.model,
+      usage: EMPTY_USAGE,
+      stopReason: 'stop',
+      timestamp: Date.now(),
+    };
+  }
+  return { role: 'user', content: m.content, timestamp: Date.now() };
+}
 
 function isConfigured(cfg: LlmConfig): cfg is LlmConfig & {
   baseUrl: string;
@@ -81,11 +112,13 @@ export function createPiLlmClient(cfg: LlmConfig): LlmClient {
         model,
         {
           systemPrompt: req.system,
-          messages: req.messages.map((m) => ({
-            role: m.role,
-            content: m.content,
-            timestamp: Date.now(),
-          })),
+          messages: req.messages.map((m) =>
+            toPiMessage(m, {
+              api: cfg.api,
+              provider: cfg.provider,
+              model: cfg.modelId,
+            }),
+          ),
         },
         {
           apiKey: cfg.apiKey ?? undefined,

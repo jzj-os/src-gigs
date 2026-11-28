@@ -158,8 +158,9 @@ describe('ProjectAnalysisSchema', () => {
   });
 
   it('拒绝缺少必填字段的输入', () => {
-    const { followUpAdvice, ...incomplete } = validProjectInput();
-    expect(() => ProjectAnalysisSchema.parse(incomplete)).toThrow();
+    const input = { ...validProjectInput() };
+    delete (input as Record<string, unknown>).followUpAdvice;
+    expect(() => ProjectAnalysisSchema.parse(input)).toThrow();
   });
 
   it.each([

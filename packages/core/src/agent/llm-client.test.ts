@@ -71,7 +71,12 @@ describe('createPiLlmClient', () => {
     });
     expect(context).toMatchObject({
       systemPrompt: '系统提示',
-      messages: [{ role: 'assistant', content: '上一轮' }],
+      messages: [
+        {
+          role: 'assistant',
+          content: [{ type: 'text', text: '上一轮' }],
+        },
+      ],
     });
     expect(options).toMatchObject({
       apiKey: 'sk-test',

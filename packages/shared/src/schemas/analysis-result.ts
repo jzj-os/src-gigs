@@ -1,6 +1,5 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 
-import { ComplianceFlagSchema } from './analysis/common';
 import { AutomationAnalysisSchema } from './analysis/automation';
 import { ProjectAnalysisSchema } from './analysis/project';
 
@@ -40,10 +39,7 @@ export type AutomationAnalysisResult = z.infer<typeof AutomationAnalysisResultSc
 // 完整 schema 与公共类型（Agent、前端复用）
 export { AutomationAnalysisSchema, type AutomationAnalysis } from './analysis/automation';
 export { ClassificationSchema, type Classification } from './analysis/classification';
-export {
-  ComplianceFlagSchema,
-  type ComplianceFlag,
-} from './analysis/common';
+export { ComplianceFlagSchema, type ComplianceFlag } from './analysis/common';
 export { ProjectAnalysisSchema, type ProjectAnalysis } from './analysis/project';
 
 // 评分使用的工时/成本子结构类型

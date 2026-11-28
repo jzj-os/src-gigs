@@ -6,7 +6,7 @@ import type { ZodError, ZodType } from 'zod';
 import { AppError } from '../errors';
 
 import { extractJson } from './json-extract';
-import type { CompleteRequest, LlmClient } from './llm-client';
+import type { CompleteRequest, LlmClient, LlmCompleteResult } from './llm-client';
 import type { LoadedSkill } from './skills-loader';
 
 export const MAX_ATTEMPTS = 3;

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { AppError } from '../errors';
-import { createFakeLlm, type FakeResponse } from './testing/fake-llm';
+import { createFakeLlm } from './testing/fake-llm';
 import { runStructured } from './run-structured';
 
 const SCHEMA = z.object({ answer: z.number() });
