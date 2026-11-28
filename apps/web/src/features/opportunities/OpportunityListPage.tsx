@@ -73,9 +73,9 @@ export function OpportunityListPage(): React.JSX.Element {
       <OpportunityTable
         items={items}
         actions={{
-          onAnalyze: (id) => analyze.mutate(id),
+          onAnalyze: (id) => analyze.mutate({ id }),
           onStatusClick: (item, to) => setStatusTarget({ item, to }),
-          analyzePendingId: analyze.isPending ? (analyze.variables ?? null) : null,
+          analyzePendingId: analyze.isPending ? (analyze.variables?.id ?? null) : null,
         }}
       />
       {statusTarget !== null && (

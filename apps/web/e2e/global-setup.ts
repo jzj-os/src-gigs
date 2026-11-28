@@ -1,3 +1,7 @@
+import { spawn } from 'node:child_process';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { createManualOpportunity } from '@os/core';
 import {
   clearQueue,
@@ -9,7 +13,59 @@ import {
 import { SourceConfigSchema } from '@os/shared';
 import type { Db } from '@os/core';
 
-// E2E 全局准备：清空测试库 → 种子（偏好 + 来源）→ 构造一条测试商机
+// E2E 全局准备：清空测试库 → 种子（偏好 + 来源）→ 构造一条测试商机，
+// 再以 LLM_FAKE=true 启动 worker（webServer 的 url 探活无法区分 server
+// 与 worker，同端口会跳过启动，因此 worker 在这里手动拉起）。
+let workerProcess: ReturnType<typeof spawn> | null = null;
+
+export default async function globalSetup(): Promise<() => Promise<void>> {
+  const db = createDb(TEST_DATABASE_URL);
+  try {
+    await clearQueue(db);
+    await clearTables(db);
+    await seedE2eData(db);
+  } finally {
+    await db.$disconnect();
+  }
+
+  const e2eDir = dirname(fileURLToPath(import.meta.url));
+  workerProcess = spawn('pnpm', ['--filter', '@os/worker', 'exec', 'tsx', 'src/main.ts'], {
+    cwd: e2eDir,
+    env: {
+      ...process.env,
+      DATABASE_URL: TEST_DATABASE_URL,
+      LLM_FAKE: 'true',
+      ADMIN_PASSWORD: 'e2e-admin-password',
+      COOKIE_SECRET: 'c'.repeat(32),
+      LOG_LEVEL: 'warn',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  workerProcess.stdout?.on('data', (chunk: Buffer) => process.stdout.write(`[worker] ${chunk}`));
+  workerProcess.stderr?.on('data', (chunk: Buffer) => process.stdout.write(`[worker:err] ${chunk}`));
+  workerProcess.on('error', (error) => {
+    process.stdout.write(`[worker] spawn error: ${error.message}\n`);
+  });
+
+  await waitForWorker(db);
+
+  return async () => {
+    workerProcess?.kill('SIGTERM');
+  };
+}
+
+const WORKER_READY_TIMEOUT_MS = 30_000;
+
+async function waitForWorker(db: Db): Promise<void> {
+  const deadline = Date.now() + WORKER_READY_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const heartbeat = await db.workerHeartbeat.findUnique({ where: { id: 'worker' } });
+    if (heartbeat !== null) return;
+    await new Promise((resolveSleep) => setTimeout(resolveSleep, 500));
+  }
+  throw new Error('worker did not write heartbeat within 30s');
+}
+
 export async function seedE2eData(db: Db): Promise<void> {
   await db.source.create({
     data: {
@@ -53,15 +109,4 @@ export async function seedE2eData(db: Db): Promise<void> {
     },
     { analyze: false },
   );
-}
-
-export default async function globalSetup(): Promise<void> {
-  const db = createDb(TEST_DATABASE_URL);
-  try {
-    await clearQueue(db);
-    await clearTables(db);
-    await seedE2eData(db);
-  } finally {
-    await db.$disconnect();
-  }
 }

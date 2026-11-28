@@ -1,1 +1,6 @@
 @import 'tailwindcss';
+
+/* 08-web.md §4：表单输入的统一样式 */
+.input-base {
+  @apply w-full rounded border border-neutral-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none;
+}

@@ -26,17 +26,10 @@ export default defineConfig({
   webServer: [
     {
       command: 'pnpm --filter @os/server exec tsx src/main.ts',
-      url: 'http://127.0.0.1:3100/health',
+      url: 'http://127.0.0.1:3100/api/v1/health',
       reuseExistingServer: true,
       timeout: 60_000,
       env: SHARED_ENV,
-    },
-    {
-      command: 'pnpm --filter @os/worker exec tsx src/main.ts',
-      url: 'http://127.0.0.1:3100/health',
-      reuseExistingServer: true,
-      timeout: 60_000,
-      env: { ...SHARED_ENV, LLM_FAKE: 'true' },
     },
     {
       command: 'pnpm --filter @os/web exec vite --port 5174 --strictPort --host 127.0.0.1',
