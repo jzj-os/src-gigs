@@ -26,3 +26,17 @@ export function useSaveSettings() {
     },
   });
 }
+
+// 08-web.md §3.7：按新设置重算全部（POST /settings/rescore → 202）
+export function useRescoreAll() {
+  return useMutation({
+    mutationFn: () => api<{ queued: boolean }>('/settings/rescore', { method: 'POST' }),
+  });
+}
+
+// 08-web.md §3.7：发送测试事件（POST /settings/webhook-test，返回响应状态码）
+export function useWebhookTest() {
+  return useMutation({
+    mutationFn: () => api<{ statusCode: number }>('/settings/webhook-test', { method: 'POST' }),
+  });
+}

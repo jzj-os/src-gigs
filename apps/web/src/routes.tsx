@@ -7,6 +7,7 @@ import { NewOpportunityPage } from './features/opportunities/NewOpportunityPage'
 import { OpportunityDetailPage } from './features/opportunities/detail/OpportunityDetailPage';
 import { SourcesPage } from './features/sources/SourcesPage';
 import { TasksPage } from './features/tasks/TasksPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { AppLayout } from './layouts/AppLayout';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { RequireAuth } from './pages/RequireAuth';
@@ -24,6 +25,7 @@ export function AppRoutes(): React.JSX.Element {
           <Route path="/opportunities/:id" element={<OpportunityDetailPage />} />
           <Route path="/sources" element={<SourcesPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route
             path="*"
             element={<PlaceholderPage title="页面未实现" hint="该页面将在后续任务中提供" />}
