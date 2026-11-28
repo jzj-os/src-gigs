@@ -82,11 +82,11 @@ describe('buildAnalysisDisplay', () => {
 });
 
 describe('formatDeviation', () => {
-  it('正偏差带加号', () => {
-    expect(formatDeviation(2.5)).toBe('+2.5 小时');
+  it('偏差为比值，按百分比带符号显示', () => {
+    expect(formatDeviation(0.25)).toBe('+25.0%');
   });
-  it('负偏差带减号', () => {
-    expect(formatDeviation(-1)).toBe('-1.0 小时');
+  it('负偏差带减号（实际 14 小时 / 估算 28 小时 → -50.0%）', () => {
+    expect(formatDeviation(-0.5)).toBe('-50.0%');
   });
   it('null 显示 —', () => {
     expect(formatDeviation(null)).toBe('—');

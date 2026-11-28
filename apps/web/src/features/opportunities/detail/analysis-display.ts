@@ -42,9 +42,10 @@ export function buildAnalysisDisplay(
   return null;
 }
 
-// 04-scoring.md §8：执行记录实际工时与估算的偏差
+// 04-scoring.md §8：执行记录工时偏差为比值
+// (actualHours - estimatedHumanHours) / estimatedHumanHours，按百分比显示
 export function formatDeviation(hoursDeviation: number | null): string {
   if (hoursDeviation === null) return '—';
   const sign = hoursDeviation >= 0 ? '+' : '-';
-  return `${sign}${Math.abs(hoursDeviation).toFixed(1)} 小时`;
+  return `${sign}${(Math.abs(hoursDeviation) * 100).toFixed(1)}%`;
 }
