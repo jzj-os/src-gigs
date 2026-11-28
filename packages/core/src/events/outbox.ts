@@ -8,7 +8,7 @@ import { uuidv7 } from './uuid-v7';
 export type EventTx = Db | Prisma.TransactionClient;
 
 export interface DomainEventData {
-  readonly [key: string]: unknown;
+  readonly [key: string]: Prisma.InputJsonValue | null;
 }
 
 /**

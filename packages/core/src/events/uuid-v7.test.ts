@@ -14,10 +14,10 @@ describe('uuidv7', () => {
     expect(new Set(ids).size).toBe(100);
   });
 
-  it('按时间有序：后生成的 id 字符串比较不小于先生成的', () => {
-    const first = uuidv7();
-    const second = uuidv7();
-    expect(second >= first).toBe(true);
+  it('按时间有序：更晚毫秒生成的 id 字符串比较更大', () => {
+    const first = uuidv7(new Date(1700000000000));
+    const second = uuidv7(new Date(1700000000005));
+    expect(second > first).toBe(true);
   });
 
   it('前 48 位编码生成时刻的 unix 毫秒', () => {
