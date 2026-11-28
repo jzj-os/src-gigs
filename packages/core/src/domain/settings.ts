@@ -3,6 +3,7 @@
 import { PreferenceSchema, ScoringPolicySchema, type Preference, type ScoringPolicy } from '@os/shared';
 
 import { AppError } from '../errors';
+import type { Db } from '../db/client';
 import type { EventTx } from '../events/outbox';
 
 export interface Settings {
@@ -22,4 +23,14 @@ export async function readSettings(tx: EventTx): Promise<Settings> {
     preference: PreferenceSchema.parse(row.preference),
     policy: ScoringPolicySchema.parse(row.policy),
   };
+}
+
+// 07-api.md §3.4：PUT /settings 整体替换（upsert id=default）。
+export async function saveSettings(db: Db, settings: Settings): Promise<Settings> {
+  await db.setting.upsert({
+    where: { id: 'default' },
+    create: { id: 'default', preference: settings.preference, policy: settings.policy },
+    update: { preference: settings.preference, policy: settings.policy },
+  });
+  return settings;
 }

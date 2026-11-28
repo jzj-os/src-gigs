@@ -15,9 +15,15 @@ import type { DomainCtx } from './ctx';
 
 const MANUAL_SOURCE_CODE = 'manual';
 
+export interface CreateManualOptions {
+  /** API 显式指定是否立即分析；缺省沿用偏好 autoAnalyze（07 §3.1） */
+  readonly analyze?: boolean;
+}
+
 export async function createManualOpportunity(
   ctx: DomainCtx,
   input: NormalizedOpportunity,
+  options?: CreateManualOptions,
 ): Promise<Opportunity> {
   const appendEvent = ctx.appendEvent ?? defaultAppendEvent;
   const { preference } = await readSettings(ctx.db);
@@ -29,9 +35,11 @@ export async function createManualOpportunity(
     throw new AppError('SOURCE_NOT_FOUND', `来源不存在：${MANUAL_SOURCE_CODE}`, { httpStatus: 500 });
   }
 
+  // options.analyze 优先于偏好：API 显式 analyze=false 强制 none，true 强制 queued
+  const analyze = options?.analyze ?? preference.autoAnalyze;
   const analysisStatus = excludedReason !== null
     ? 'skipped'
-    : preference.autoAnalyze
+    : analyze
       ? ('queued' as const)
       : ('none' as const);
 
