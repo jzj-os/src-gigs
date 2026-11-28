@@ -1,5 +1,17 @@
-// 03-domain.md §1.3：决策原因。前端用下拉选择，可附带备注。
-// accepted、completed 不需要原因。
+import type { OpportunityStatus } from './api/opportunities';
+
+// 03-domain.md §1.1：业务状态机。Web 端据此渲染可用的目标状态操作，
+// core 的 assertTransition 复用同一份定义，避免双份维护。
+export const STATUS_TRANSITIONS: Readonly<Record<OpportunityStatus, readonly OpportunityStatus[]>> =
+  {
+    new: ['following', 'watching', 'rejected', 'accepted', 'expired'],
+    following: ['watching', 'accepted', 'rejected', 'expired'],
+    watching: ['following', 'accepted', 'rejected', 'expired'],
+    accepted: ['completed', 'rejected'],
+    rejected: ['watching'],
+    expired: ['following'],
+    completed: [],
+  };
 export const DECISION_REASONS = {
   rejected: [
     'budget_too_low',
@@ -20,5 +32,4 @@ export const DECISION_REASONS = {
 export type DecisionReasonStatus = keyof typeof DECISION_REASONS;
 
 /** 全部决策原因的联合类型 */
-export type DecisionReason =
-  (typeof DECISION_REASONS)[DecisionReasonStatus][number];
+export type DecisionReason = (typeof DECISION_REASONS)[DecisionReasonStatus][number];
