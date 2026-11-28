@@ -7,6 +7,11 @@ export const TEST_DATABASE_URL =
   'postgresql://order_scout:change_me@127.0.0.1:5432/order_scout_test';
 
 // 外键依赖顺序：先删子表再删父表。
+// 清空 pg-boss 的任务表（03 §7：pgboss schema 与业务同库）
+export async function clearQueue(db: Db): Promise<void> {
+  await db.$executeRawUnsafe('TRUNCATE pgboss.job');
+}
+
 export async function clearTables(db: Db): Promise<void> {
   await db.executionRecord.deleteMany();
   await db.score.deleteMany();

@@ -16,6 +16,8 @@ export default defineConfig({
           name: 'int',
           include: ['packages/*/src/**/*.int.test.ts', 'apps/*/src/**/*.int.test.ts'],
           exclude: ['**/node_modules/**', '**/dist/**'],
+          // 集成测试共用一个测试数据库，文件间必须串行
+          fileParallelism: false,
           // 集成测试的 DATABASE_URL 等环境由 .env.test 提供（T-03 落地）
         },
       },
@@ -26,6 +28,7 @@ export default defineConfig({
       include: ['packages/*/src/**', 'apps/server/src/**', 'apps/worker/src/**'],
       exclude: [
         '**/index.ts',
+        '**/src/main.ts',
         '**/*.test.ts',
         '**/*.int.test.ts',
         '**/src/testing/**',
