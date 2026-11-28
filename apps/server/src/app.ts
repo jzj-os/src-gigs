@@ -8,17 +8,23 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 
-import type { AppConfig, Db } from '@os/core';
+import type { AppConfig, Db, DomainCtx } from '@os/core';
 import { apiError } from '@os/shared';
 
 import { registerAuthHook } from './plugins/auth-hook';
 import { registerErrorHandler } from './plugins/error-handler';
 import { registerAuthRoutes } from './routes/auth';
+import { registerDashboardRoutes } from './routes/dashboard';
+import { registerOpportunityActionRoutes } from './routes/opportunity-actions';
+import { registerOpportunityRoutes } from './routes/opportunities';
+import { registerSettingsRoutes } from './routes/settings';
 import { registerHealthRoutes } from './routes/health';
 
 export interface AppDeps {
   db: Db;
   config: AppConfig;
+  /** pg-boss 实例：server 只做 send；为 null 时 /settings/rescore 返回 503 */
+  boss?: DomainCtx['boss'];
 }
 
 const API_PREFIX = '/api/v1';
@@ -36,9 +42,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerAuthHook(app, deps.config);
   registerHealthRoutes(app, deps.db);
   registerAuthRoutes(app, deps.config);
+  registerOpportunityRoutes(app, domainCtx(deps));
+  registerOpportunityActionRoutes(app, domainCtx(deps));
+  registerSettingsRoutes(app, domainCtx(deps), deps.config);
+  registerDashboardRoutes(app, domainCtx(deps), deps.config);
   registerStaticAndSpa(app);
 
   return app;
+}
+
+// 03 §8：领域服务 ctx；server 端 actor 固定为 'user'
+function domainCtx(deps: AppDeps): DomainCtx {
+  return { db: deps.db, boss: deps.boss ?? null, actor: 'user', now: () => new Date() };
 }
 
 function webDistDir(): string {

@@ -27,5 +27,29 @@ export {
   type ScoreOutput,
 } from './schemas/score';
 export { LoginRequestSchema, type LoginRequest } from './api/auth';
+export {
+  AnalyzeRequestSchema,
+  ChangeStatusRequestSchema,
+  CreateOpportunityRequestSchema,
+  type CreateOpportunityRequest,
+  CategorySchema,
+  type Category,
+  DeliveryStatusSchema,
+  type DeliveryStatus,
+  AnalysisStatusSchema,
+  type AnalysisStatus,
+  ListOpportunitiesQuerySchema,
+  type ListOpportunitiesQuery,
+  OpportunitySortSchema,
+  type OpportunitySort,
+  OpportunityStatusSchema,
+  type OpportunityStatus,
+  UpdateOpportunityRequestSchema,
+  type UpdateOpportunityRequest,
+  UpsertExecutionRequestSchema,
+  type UpsertExecutionRequest,
+} from './api/opportunities';
+export { SettingsPayloadSchema, type SettingsPayload } from './api/settings';
+export { DashboardCountsSchema, type DashboardCounts } from './api/dashboard';
 export { DECISION_REASONS, type DecisionReason, type DecisionReasonStatus } from './enums';
 export { type NormalizedOpportunity, type PrefilterReason } from './types/normalized-opportunity';
