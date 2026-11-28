@@ -19,9 +19,10 @@ export function computeActual(
   estimatedHumanHours: number | null,
 ): ActualResult {
   const { contractCents, platformFeeCents, toolCostCents, otherCostCents, actualHours } = execution;
-  const actualNetCents = contractCents === null
-    ? null
-    : contractCents - platformFeeCents - toolCostCents - otherCostCents;
+  const actualNetCents =
+    contractCents === null
+      ? null
+      : contractCents - platformFeeCents - toolCostCents - otherCostCents;
   const actualHourlyCents =
     actualHours === null || actualHours <= 0 || actualNetCents === null
       ? null
