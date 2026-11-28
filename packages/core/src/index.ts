@@ -23,9 +23,13 @@ export {
   getDashboardCounts,
   getDashboardAlerts,
   getDashboardSources,
+  getAnalytics,
+  summarizeAnalytics,
   listSourcesWithTasks,
   startOfChinaDay,
   updateSourceFields,
+  type AnalyticsOpportunityRow,
+  type AnalyticsResult,
   type DashboardSource,
   type SourceWithTasks,
 } from './db';

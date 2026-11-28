@@ -93,6 +93,15 @@ export {
   type IntegrationTopQuery,
 } from './api/integrations';
 export { DashboardCountsSchema, type DashboardCounts } from './api/dashboard';
+export {
+  AnalyticsMetricsSchema,
+  AnalyticsQuerySchema,
+  AnalyticsResponseSchema,
+  TIME_RANGE_OPTIONS,
+  type AnalyticsMetrics,
+  type AnalyticsQuery,
+  type AnalyticsResponse,
+} from './api/analytics';
 export { DECISION_REASONS, STATUS_TRANSITIONS } from './enums';
 export type { DecisionReason, DecisionReasonStatus } from './enums';
 export {

@@ -28,6 +28,12 @@ export {
   type PausedSource,
 } from './dashboard';
 export {
+  getAnalytics,
+  summarizeAnalytics,
+  type AnalyticsOpportunityRow,
+  type AnalyticsResult,
+} from './analytics';
+export {
   getOpportunitySummary,
   type OpportunitySummary,
   type SummaryRisk,
