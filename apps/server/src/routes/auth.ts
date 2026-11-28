@@ -12,8 +12,7 @@ import {
   passwordMatches,
 } from '../session';
 
-// E2E 全套共 6 次登录（含错误密码用例），单管理员本地应用放宽到 10 次/分钟
-const LOGIN_RATE_LIMIT = { max: 10, timeWindow: '1 minute' } as const;
+const LOGIN_RATE_LIMIT = { max: 5, timeWindow: '1 minute' } as const;
 const SESSION_MAX_AGE_SECONDS = SESSION_TTL_DAYS * 24 * 60 * 60;
 
 export function registerAuthRoutes(app: FastifyInstance, config: AppConfig): void {

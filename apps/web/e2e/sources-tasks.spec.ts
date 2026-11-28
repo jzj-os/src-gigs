@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { createDb, TEST_DATABASE_URL } from '@os/core/testing';
 
-import { apiLogin } from './opportunity-helpers';
+import { cookieLogin } from './login-helpers';
 
 // 08-web.md §5 / T-18 验收：来源启用（定时采集）前的确认对话框、
 // 恢复按钮，以及任务中心展示采集任务与 dead 事件重试
 test.describe('来源管理与任务中心', () => {
   test('确认对话框开启定时采集、恢复暂停来源、采集任务与通知重试', async ({ page }) => {
     test.setTimeout(60_000);
-    await apiLogin(page);
+    await cookieLogin(page);
     const db = createDb(TEST_DATABASE_URL);
     try {
       await db.source.updateMany({
