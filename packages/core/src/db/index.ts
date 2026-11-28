@@ -32,3 +32,11 @@ export {
   type OpportunitySummary,
   type SummaryRisk,
 } from './opportunity-summary';
+export {
+  listSourcesWithTasks,
+  updateSourceFields,
+  RECENT_TASKS_PER_SOURCE,
+  type RecentCollectionTask,
+  type SourcePatch,
+  type SourceWithTasks,
+} from './sources';

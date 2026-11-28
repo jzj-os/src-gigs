@@ -63,6 +63,12 @@ export {
 } from './api/opportunities';
 export { SettingsPayloadSchema, type SettingsPayload } from './api/settings';
 export {
+  PatchSourceRequestSchema,
+  type PatchSourceRequest,
+  SourceCodeParamsSchema,
+  type SourceCodeParams,
+} from './api/sources';
+export {
   INTEGRATION_ALLOWED_STATUSES,
   INTEGRATION_MAX_LIMIT,
   IntegrationChangeStatusRequestSchema,

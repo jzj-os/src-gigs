@@ -115,11 +115,12 @@ export async function recordCollectionSuccess(
   });
 }
 
-// 06 §7：source:login 成功后清除暂停并标记已登录
+// 06 §7：source:login 成功后清除暂停并标记已登录。
+// T-18 resume 接口复用此函数，故同时重置连续失败计数。
 export async function clearSourcePause(db: Db, sourceCode: string): Promise<void> {
   await db.source.updateMany({
     where: { code: sourceCode },
-    data: { pausedReason: null, sessionStatus: 'logged_in' },
+    data: { pausedReason: null, consecutiveFailures: 0, sessionStatus: 'logged_in' },
   });
 }
 

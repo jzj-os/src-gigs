@@ -18,13 +18,18 @@ export {
   getDashboardCounts,
   getDashboardAlerts,
   getDashboardSources,
+  listSourcesWithTasks,
   startOfChinaDay,
+  updateSourceFields,
   type DashboardSource,
+  type SourceWithTasks,
 } from './db';
 export {
   changeStatus,
   createManualOpportunity,
   requestAnalysis,
+  requestSourceCollect,
+  resumeSource,
   updateOpportunityFields,
   upsertExecution,
   expireOverdueOpportunities,
