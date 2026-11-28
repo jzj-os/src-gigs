@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: order-scout-postgres
+    ports:
+      - '127.0.0.1:5432:5432'
+    environment:
+      POSTGRES_USER: order_scout
+      POSTGRES_PASSWORD: change_me
+      POSTGRES_DB: order_scout
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U order_scout -d order_scout']
+      interval: 5s
+      timeout: 5s
+      retries: 10
