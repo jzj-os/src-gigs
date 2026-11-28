@@ -8,6 +8,7 @@ import {
   AutomationAnalysisResultSchema,
   ProjectAnalysisResultSchema,
   type ScoringPolicy,
+  type Category,
 } from '@os/shared';
 
 export async function rescoreAllScores(db: Db): Promise<number> {
@@ -40,7 +41,7 @@ async function rescoreOne(
   db: Db,
   opportunity: {
     id: string;
-    category: 'development' | 'automation';
+    category: Category;
     budgetMinCents: number | null;
     budgetMaxCents: number | null;
     latestScoreId: string | null;
@@ -50,7 +51,8 @@ async function rescoreOne(
   policy: ScoringPolicy,
 ): Promise<boolean> {
   const latestScoreId = opportunity.latestScoreId;
-  if (latestScoreId === null) {
+  const isDevelopment = opportunity.category === 'development';
+  if (latestScoreId === null || (opportunity.category !== 'development' && opportunity.category !== 'automation')) {
     return false;
   }
   const analysis = await db.analysis.findFirst({
@@ -61,7 +63,7 @@ async function rescoreOne(
     return false;
   }
   const score =
-    opportunity.category === 'development'
+    isDevelopment
       ? scoreDevelopment({
           analysis: ProjectAnalysisResultSchema.parse(analysis.result),
           budget: { minCents: opportunity.budgetMinCents, maxCents: opportunity.budgetMaxCents },

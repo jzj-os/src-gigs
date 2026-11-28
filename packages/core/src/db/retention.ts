@@ -1,3 +1,4 @@
+import { Prisma } from '../generated/client';
 import type { Db } from './client';
 
 // 02-data-model.md §5：数据保留（maintenance daily）。
@@ -27,7 +28,7 @@ export async function applyDataRetention(db: Db, input: RetentionInput): Promise
 
   const cleared = await db.opportunity.updateMany({
     where: { status: { in: [...CLEARABLE_STATUSES] }, updatedAt: { lt: rawCutoff } },
-    data: { detailText: null, rawPayload: null },
+    data: { detailText: null, rawPayload: Prisma.DbNull },
   });
   const deleted = await db.outboxEvent.deleteMany({
     where: { status: { in: [...REMOVABLE_EVENT_STATUSES] }, occurredAt: { lt: eventCutoff } },
