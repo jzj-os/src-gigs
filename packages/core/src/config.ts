@@ -52,8 +52,8 @@ const webhookUrlCheck = z
   .string()
   .url()
   .refine(
-      (url) => /^https:\/\//.test(url) || /^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(url),
-      '只允许 https:// 或 http://127.0.0.1、http://localhost',
+    (url) => /^https:\/\//.test(url) || /^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(url),
+    '只允许 https:// 或 http://127.0.0.1、http://localhost',
   );
 
 const envSchema = z.object({
@@ -78,7 +78,10 @@ const envSchema = z.object({
   WEBHOOK_EVENTS: optStr,
   BROWSER_PROFILE_DIR: reqStr.default('./data/browser-profiles'),
   RAW_RETENTION_DAYS: num(z.coerce.number().int().min(1).default(90)),
-  LOG_LEVEL: z.preprocess(emptyToUndefined, z.enum(['debug', 'info', 'warn', 'error']).default('info')),
+  LOG_LEVEL: z.preprocess(
+    emptyToUndefined,
+    z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  ),
 });
 
 function formatIssues(error: z.ZodError): string {
@@ -98,7 +101,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const v = parsed.data;
   const webhookUrl = v.WEBHOOK_URL ?? null;
   if (webhookUrl !== null && (v.WEBHOOK_SECRET === undefined || v.WEBHOOK_SECRET === '')) {
-    throw new AppError('CONFIG_INVALID', '环境变量校验失败：WEBHOOK_SECRET（WEBHOOK_URL 已配置时必须设置）');
+    throw new AppError(
+      'CONFIG_INVALID',
+      '环境变量校验失败：WEBHOOK_SECRET（WEBHOOK_URL 已配置时必须设置）',
+    );
   }
   return {
     databaseUrl: v.DATABASE_URL,
@@ -123,7 +129,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       url: webhookUrl,
       secret: v.WEBHOOK_SECRET ?? null,
       events: v.WEBHOOK_EVENTS
-        ? v.WEBHOOK_EVENTS.split(',').map((s) => s.trim()).filter((s) => s.length > 0)
+        ? v.WEBHOOK_EVENTS.split(',')
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0)
         : [...DEFAULT_WEBHOOK_EVENTS],
     },
     browserProfileDir: v.BROWSER_PROFILE_DIR,

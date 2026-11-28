@@ -24,7 +24,13 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html'],
       include: ['packages/*/src/**', 'apps/server/src/**', 'apps/worker/src/**'],
-      exclude: ['**/index.ts', '**/*.test.ts', '**/*.int.test.ts'],
+      exclude: [
+        '**/index.ts',
+        '**/*.test.ts',
+        '**/*.int.test.ts',
+        '**/src/testing/**',
+        '**/src/generated/**',
+      ],
       // AGENTS.md §2.2：scoring ≥95%，其余 ≥80%
       thresholds: {
         lines: 80,

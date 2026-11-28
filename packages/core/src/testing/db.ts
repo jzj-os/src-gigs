@@ -1,0 +1,21 @@
+import type { Db } from '../db/client';
+
+// 集成测试数据库连接串。本地默认指向 docker-compose 创建的 order_scout_test，
+// CI 中通过 TEST_DATABASE_URL 覆盖。
+export const TEST_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ??
+  'postgresql://order_scout:change_me@127.0.0.1:5432/order_scout_test';
+
+// 外键依赖顺序：先删子表再删父表。
+export async function clearTables(db: Db): Promise<void> {
+  await db.executionRecord.deleteMany();
+  await db.score.deleteMany();
+  await db.decision.deleteMany();
+  await db.analysis.deleteMany();
+  await db.outboxEvent.deleteMany();
+  await db.collectionTask.deleteMany();
+  await db.opportunity.deleteMany();
+  await db.source.deleteMany();
+  await db.setting.deleteMany();
+  await db.workerHeartbeat.deleteMany();
+}
