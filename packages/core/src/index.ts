@@ -15,6 +15,9 @@ export {
   requestAnalysis,
   updateOpportunityFields,
   upsertExecution,
+  expireOverdueOpportunities,
+  appendExpiringEvents,
+  rescoreAllScores,
   type EditableFields,
   type ExecutionInput,
 } from './domain/services';
@@ -36,6 +39,7 @@ export {
   PAUSE_REASON_BY_CODE,
 } from './domain/collection-state';
 export { findRecentItems, touchOpportunitiesLastSeen } from './db/collected-items';
+export { applyDataRetention, type RetentionResult } from './db/retention';
 export { computeActual, type ActualResult } from './scoring/actual';
 export type { OpportunityExecution } from './db';
 export {
@@ -46,4 +50,10 @@ export {
 } from './agent';
 export { createPiLlmClient, type LlmClient, type LlmConfig } from './agent/llm-client';
 export { extractJson } from './agent/json-extract';
+export { promptHash } from './agent/run-structured';
 export type { AgentRun, RunMeta } from './agent/run-structured';
+export { buildUserPrompt } from './agent/prompt-builder';
+export type { LoadedSkill, SkillId } from './agent/skills-loader';
+export type { Opportunity, Prisma } from './generated/client';
+export { prefilter, type PrefilterResult } from './domain/prefilter';
+export { appendEvent } from './events/outbox';

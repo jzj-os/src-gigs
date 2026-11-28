@@ -13,7 +13,7 @@ import {
 import type { LlmClient } from './llm-client';
 import { buildUserPrompt, type PromptContext } from './prompt-builder';
 import { runStructured, type AgentRun } from './run-structured';
-import { createSkillsLoader, type SkillId } from './skills-loader';
+import { createSkillsLoader, type LoadedSkill, type SkillId } from './skills-loader';
 
 export type AnalysisContext = PromptContext & { signal: AbortSignal };
 
@@ -27,6 +27,8 @@ export type ScoutAgentService = {
   classify: (ctx: AnalysisContext) => Promise<AgentRun<Classification>>;
   analyzeProject: (ctx: AnalysisContext) => Promise<AgentRun<ProjectAnalysis>>;
   analyzeAutomation: (ctx: AnalysisContext) => Promise<AgentRun<AutomationAnalysis>>;
+  /** 暴露 skill 元数据（skillVersion/promptHash），供分析 handler 预写 analyses 行 */
+  loadSkill: (id: SkillId) => LoadedSkill;
 };
 
 export function createScoutAgent(cfg: ScoutAgentConfig): ScoutAgentService {
@@ -46,5 +48,6 @@ export function createScoutAgent(cfg: ScoutAgentConfig): ScoutAgentService {
     classify: runFor('classify', ClassificationSchema),
     analyzeProject: runFor('project-scout', ProjectAnalysisSchema),
     analyzeAutomation: runFor('automation-scout', AutomationAnalysisSchema),
+    loadSkill: loader.loadSkill,
   };
 }

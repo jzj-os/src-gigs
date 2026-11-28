@@ -7,3 +7,5 @@ export {
 export { requestAnalysis } from './request-analysis';
 export { upsertExecution, type ExecutionInput } from './upsert-execution';
 export { createManualOpportunity } from './create-manual-opportunity';
+export { expireOverdueOpportunities, appendExpiringEvents } from './auto-expire';
+export { rescoreAllScores } from './rescore-all';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { createFakeLlm } from './testing/fake-llm';
-import { runStructured } from './run-structured';
+import { promptHash, runStructured } from './run-structured';
 
 const SCHEMA = z.object({ answer: z.number() });
 
@@ -149,5 +149,16 @@ describe('runStructured', () => {
       code: 'LLM_UNAVAILABLE',
       details: expect.stringMatching(/scripted/i),
     });
+  });
+});
+
+describe('promptHash', () => {
+  it('与 RunMeta.promptHash 使用同一算法（sha256 前 12 位）', async () => {
+    const llm = createFakeLlm({ 'project-scout': [VALID_JSON] });
+    const opts = baseOpts(llm);
+    const res = await runStructured(opts);
+    expect(res.ok).toBe(true);
+    expect(promptHash(SKILL.systemPrompt)).toBe(res.ok ? res.meta.promptHash : '');
+    expect(promptHash('abc')).toMatch(/^[0-9a-f]{12}$/);
   });
 });

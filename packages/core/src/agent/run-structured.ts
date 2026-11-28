@@ -43,7 +43,7 @@ export type RunStructuredInput<T> = {
   signal: AbortSignal;
 };
 
-function promptHash(system: string): string {
+export function promptHash(system: string): string {
   return createHash('sha256').update(system).digest('hex').slice(0, PROMPT_HASH_LENGTH);
 }
 
