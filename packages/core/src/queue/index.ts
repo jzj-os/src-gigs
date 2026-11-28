@@ -2,14 +2,7 @@ import { z } from 'zod';
 import { PgBoss } from 'pg-boss';
 
 import { AppError } from '../errors';
-import {
-  COLLECTION_QUEUE,
-  ANALYSIS_QUEUE,
-  MAINTENANCE_QUEUE,
-  QUEUE_DEFINITIONS,
-  parsePayload,
-  type QueueName,
-} from './definitions';
+import { QUEUE_DEFINITIONS, parsePayload, type QueueName } from './definitions';
 
 export type Boss = InstanceType<typeof PgBoss>;
 

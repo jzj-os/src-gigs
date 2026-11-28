@@ -7,8 +7,6 @@ import { clearQueue, clearTables, createDb, TEST_DATABASE_URL, type Db } from '@
 import { startHeartbeat, writeHeartbeat } from './heartbeat';
 import { registerHandlers, type WorkerHandlers } from './handlers';
 
-const UUID = '01933d2e-8f26-7a2a-b3d4-9f8e7d6c5b4c';
-
 describe('worker 骨架（集成）', () => {
   let db: Db;
   let boss: Boss;

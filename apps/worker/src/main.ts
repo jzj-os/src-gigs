@@ -11,8 +11,6 @@ const MAINTENANCE_SCHEDULES = [
   { cron: '30 3 * * *', payload: { task: 'daily' as const }, name: 'maintenance-daily' },
 ] as const;
 
-const SHUTDOWN_TIMEOUT_SECONDS = 30;
-
 async function registerSchedules(boss: Boss, tz: string): Promise<void> {
   for (const schedule of MAINTENANCE_SCHEDULES) {
     await boss.schedule(MAINTENANCE_QUEUE, schedule.cron, schedule.payload, {
