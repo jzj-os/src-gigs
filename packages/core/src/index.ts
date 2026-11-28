@@ -11,7 +11,12 @@ export {
   getOpportunityDetail,
   getOpportunityStatus,
   getOpportunitySummary,
+  listAnalyses,
+  listCollectionTasks,
   listOpportunities,
+  listOutboxEvents,
+  retryOutboxEvent,
+  TASK_LIST_PAGE_SIZE,
   type OpportunitySummary,
 } from './db';
 export {

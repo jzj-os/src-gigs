@@ -69,6 +69,22 @@ export {
   type SourceCodeParams,
 } from './api/sources';
 export {
+  AnalysisRunStatusSchema,
+  type AnalysisRunStatus,
+  ListAnalysesQuerySchema,
+  type ListAnalysesQuery,
+  ListCollectionTasksQuerySchema,
+  type ListCollectionTasksQuery,
+  ListOutboxEventsQuerySchema,
+  type ListOutboxEventsQuery,
+  OutboxEventIdParamsSchema,
+  type OutboxEventIdParams,
+  OutboxStatusSchema,
+  type OutboxStatus,
+  TaskStatusSchema,
+  type TaskStatus,
+} from './api/tasks';
+export {
   INTEGRATION_ALLOWED_STATUSES,
   INTEGRATION_MAX_LIMIT,
   IntegrationChangeStatusRequestSchema,

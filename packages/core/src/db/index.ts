@@ -40,3 +40,13 @@ export {
   type SourcePatch,
   type SourceWithTasks,
 } from './sources';
+export {
+  listAnalyses,
+  listCollectionTasks,
+  listOutboxEvents,
+  retryOutboxEvent,
+  TASK_LIST_PAGE_SIZE,
+  type AnalysisListItem,
+  type CollectionTaskListItem,
+  type OutboxEventListItem,
+} from './tasks';

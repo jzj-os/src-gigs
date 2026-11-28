@@ -19,6 +19,7 @@ import { registerOpportunityActionRoutes } from './routes/opportunity-actions';
 import { registerOpportunityRoutes } from './routes/opportunities';
 import { registerSettingsRoutes } from './routes/settings';
 import { registerSourceRoutes } from './routes/sources';
+import { registerTaskRoutes } from './routes/tasks';
 import { registerHealthRoutes } from './routes/health';
 import { registerIntegrationRoutes } from './routes/integrations';
 
@@ -50,6 +51,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerOpportunityActionRoutes(app, domainCtx(deps));
   registerSettingsRoutes(app, domainCtx(deps), deps.config.webhook, deps.fetch ?? globalThis.fetch);
   registerSourceRoutes(app, domainCtx(deps));
+  registerTaskRoutes(app, domainCtx(deps));
   registerIntegrationRoutes(app, domainCtx(deps));
   registerDashboardRoutes(app, domainCtx(deps), deps.config);
   registerStaticAndSpa(app);
