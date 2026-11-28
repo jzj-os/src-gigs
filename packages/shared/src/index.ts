@@ -4,3 +4,4 @@ export { PreferenceSchema, type Preference } from './schemas/preference';
 export { ScoringPolicySchema, type ScoringPolicy } from './schemas/scoring-policy';
 export { SourceConfigSchema, type SourceConfig } from './schemas/source-config';
 export { LoginRequestSchema, type LoginRequest } from './api/auth';
+export { type NormalizedOpportunity, type PrefilterReason } from './types/normalized-opportunity';

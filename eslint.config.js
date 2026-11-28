@@ -7,6 +7,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       'packages/core/src/generated/**',
+      // Agent worktree 与本地辅助文件不参与 lint
+      '.claude/**',
     ],
   },
   ...tseslint.configs.recommended,
