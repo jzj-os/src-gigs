@@ -1,0 +1,52 @@
+import { PreferenceSchema, ScoringPolicySchema, SourceConfigSchema } from '@os/shared';
+import type { Db } from '../src/db/index.js';
+import { createDb } from '../src/db/index.js';
+
+// 02-data-model.md §3：幂等种子（upsert），可重复执行。
+export async function seedDatabase(db: Db): Promise<void> {
+  const sourceConfig = SourceConfigSchema.parse({});
+
+  const sources = [
+    { code: 'programmer_inn', name: '程序员客栈', enabled: false },
+    { code: 'zbj', name: '猪八戒网', enabled: false },
+    { code: 'manual', name: '手动录入', enabled: true },
+  ] as const;
+
+  for (const source of sources) {
+    await db.source.upsert({
+      where: { code: source.code },
+      update: {},
+      create: {
+        code: source.code,
+        name: source.name,
+        enabled: source.enabled,
+        config: sourceConfig,
+      },
+    });
+  }
+
+  await db.setting.upsert({
+    where: { id: 'default' },
+    update: {},
+    create: {
+      preference: PreferenceSchema.parse({}),
+      policy: ScoringPolicySchema.parse({}),
+    },
+  });
+}
+
+const isDirectRun = process.argv[1]?.replace(/\\/g, '/').endsWith('prisma/seed.ts');
+
+if (isDirectRun) {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    console.error('缺少 DATABASE_URL');
+    process.exit(1);
+  }
+  const db = createDb(databaseUrl);
+  seedDatabase(db)
+    .then(() => {
+      console.log('种子数据写入完成');
+    })
+    .finally(() => db.$disconnect());
+}

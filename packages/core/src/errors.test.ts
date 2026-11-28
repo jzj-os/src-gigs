@@ -4,7 +4,10 @@ import { AppError } from './errors';
 
 describe('AppError', () => {
   it('携带错误码、信息、HTTP 状态与可重试标记', () => {
-    const error = new AppError('SOURCE_PAUSED', '来源已暂停', { httpStatus: 409, retryable: false });
+    const error = new AppError('SOURCE_PAUSED', '来源已暂停', {
+      httpStatus: 409,
+      retryable: false,
+    });
 
     expect(error.code).toBe('SOURCE_PAUSED');
     expect(error.message).toBe('来源已暂停');

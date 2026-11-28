@@ -13,3 +13,4 @@ fixtures/**
 .vite/
 playwright-report/
 test-results/
+packages/core/src/generated/

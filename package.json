@@ -21,7 +21,11 @@
     "test:int": "vitest run --project int",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "pnpm --filter @os/web test:e2e",
-    "check": "pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "db:up": "docker compose up -d",
+    "db:migrate": "pnpm --filter @os/core exec prisma migrate deploy",
+    "db:migrate:test": "DATABASE_URL=postgresql://order_scout:change_me@127.0.0.1:5432/order_scout_test pnpm --filter @os/core exec prisma migrate deploy",
+    "db:seed": "pnpm --filter @os/core exec prisma db seed"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
