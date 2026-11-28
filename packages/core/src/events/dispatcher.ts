@@ -60,23 +60,26 @@ export async function dispatchWebhooks(deps: DispatchRequest): Promise<DispatchS
     take: WEBHOOK_BATCH_SIZE,
   });
 
-  const stats: DispatchStats = { ...EMPTY_STATS };
+  let delivered = 0;
+  let failed = 0;
+  let skipped = 0;
+  let dead = 0;
   for (const event of due) {
     if (!deps.events.includes(event.eventType)) {
       await markSkipped(deps.db, event.id);
-      stats.skipped += 1;
+      skipped += 1;
       continue;
     }
-    const delivered = await deliver(deps, event.id, event.payload, now);
-    if (delivered) {
-      stats.delivered += 1;
+    const ok = await deliver(deps, event.id, event.payload, now);
+    if (ok) {
+      delivered += 1;
     } else if (event.attempts + 1 >= WEBHOOK_MAX_ATTEMPTS) {
-      stats.dead += 1;
+      dead += 1;
     } else {
-      stats.failed += 1;
+      failed += 1;
     }
   }
-  return stats;
+  return { delivered, failed, skipped, dead };
 }
 
 async function markSkipped(db: Db, id: string): Promise<void> {

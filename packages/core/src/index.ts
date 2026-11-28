@@ -7,7 +7,13 @@ export { PG_BOSS_SCHEMA, createBoss, destroyBoss, enqueue, type Boss } from './q
 export { scoreDevelopment, scoreAutomation, type ScoringInput } from './scoring';
 export { SCORING_CODE_VERSION } from './scoring/version';
 
-export { getOpportunityDetail, getOpportunityStatus, listOpportunities } from './db';
+export {
+  getOpportunityDetail,
+  getOpportunityStatus,
+  getOpportunitySummary,
+  listOpportunities,
+  type OpportunitySummary,
+} from './db';
 export { getDashboardCounts, startOfChinaDay } from './db';
 export {
   changeStatus,
@@ -57,3 +63,19 @@ export type { LoadedSkill, SkillId } from './agent/skills-loader';
 export type { Opportunity, Prisma } from './generated/client';
 export { prefilter, type PrefilterResult } from './domain/prefilter';
 export { appendEvent } from './events/outbox';
+export {
+  dispatchWebhooks,
+  retryDelayMs,
+  WEBHOOK_BATCH_SIZE,
+  WEBHOOK_MAX_ATTEMPTS,
+  WEBHOOK_TIMEOUT_MS,
+  WEBHOOK_RETRY_MAX_DELAY_MS,
+  type DispatchRequest,
+  type DispatchStats,
+} from './events/dispatcher';
+export {
+  sign,
+  verify,
+  SIGNATURE_TOLERANCE_SECONDS,
+  type VerifyHeaders,
+} from './events/signature';
