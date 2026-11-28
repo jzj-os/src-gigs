@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+data/
+fixtures/**
+!fixtures/**/
+!fixtures/**/sample-*.html
+*.log
+.DS_Store
+.vite/
+playwright-report/
+test-results/
