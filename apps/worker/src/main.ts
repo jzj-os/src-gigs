@@ -21,8 +21,9 @@ import { createAnalysisHandler } from './handlers/analysis';
 import { createCollectionHandler } from './handlers/collection';
 import { createMaintenanceHandler } from './handlers/maintenance';
 import { registerHandlers, type WorkerHandlers } from './handlers';
+import { SOURCE_SYNC_INTERVAL_MS, startScheduleSync } from './sync-schedules';
 
-// 03-domain.md §7：maintenance 定时（Asia/Shanghai）。来源 cron 同步在 T-19 加入。
+// 03-domain.md §7：maintenance 定时（Asia/Shanghai）。
 const MAINTENANCE_SCHEDULES = [
   { cron: '0 * * * *', payload: { task: 'hourly' as const }, name: 'maintenance-hourly' },
   { cron: '30 3 * * *', payload: { task: 'daily' as const }, name: 'maintenance-daily' },
@@ -74,6 +75,11 @@ async function main(): Promise<void> {
   const boss = await createBoss(config.databaseUrl);
   await registerHandlers(boss, defaultHandlers(db, boss, log, config));
   await registerSchedules(boss, 'Asia/Shanghai');
+  const scheduleSync = startScheduleSync(boss, db, {
+    intervalMs: SOURCE_SYNC_INTERVAL_MS,
+    tz: 'Asia/Shanghai',
+    log,
+  });
   const heartbeat = startHeartbeat(db);
   log.info('worker started');
 
@@ -82,6 +88,7 @@ async function main(): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
     log.info('worker stopping');
+    scheduleSync.stop();
     heartbeat.stop();
     await destroyBoss(boss); // graceful，最多等 SHUTDOWN_TIMEOUT_SECONDS
     await db.$disconnect();

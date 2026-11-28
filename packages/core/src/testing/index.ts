@@ -1,4 +1,4 @@
-export { clearQueue, clearTables, TEST_DATABASE_URL } from './db';
+export { clearQueue, clearSchedules, clearTables, TEST_DATABASE_URL } from './db';
 export { createDb, type Db } from '../db/client';
 export { makeSourceInput, makeOpportunityInput } from './factories';
 export {
