@@ -37,6 +37,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - name: Generate Prisma client
+        run: pnpm generate
+
       - name: Migrate test database
         run: pnpm --filter @os/core exec prisma migrate deploy
         env:

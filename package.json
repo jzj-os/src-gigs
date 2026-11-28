@@ -13,6 +13,7 @@
     "start:worker": "pnpm --filter @os/worker start",
     "cli": "pnpm --filter @os/worker cli",
     "build": "pnpm -r build",
+    "generate": "pnpm --filter @os/core exec prisma generate",
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r --if-present typecheck",
