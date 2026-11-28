@@ -19,6 +19,7 @@ import { registerOpportunityActionRoutes } from './routes/opportunity-actions';
 import { registerOpportunityRoutes } from './routes/opportunities';
 import { registerSettingsRoutes } from './routes/settings';
 import { registerHealthRoutes } from './routes/health';
+import { registerIntegrationRoutes } from './routes/integrations';
 
 export interface AppDeps {
   db: Db;
@@ -45,6 +46,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerOpportunityRoutes(app, domainCtx(deps));
   registerOpportunityActionRoutes(app, domainCtx(deps));
   registerSettingsRoutes(app, domainCtx(deps));
+  registerIntegrationRoutes(app, domainCtx(deps));
   registerDashboardRoutes(app, domainCtx(deps), deps.config);
   registerStaticAndSpa(app);
 

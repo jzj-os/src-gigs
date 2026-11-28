@@ -62,6 +62,14 @@ export {
   type UpsertExecutionRequest,
 } from './api/opportunities';
 export { SettingsPayloadSchema, type SettingsPayload } from './api/settings';
+export {
+  INTEGRATION_ALLOWED_STATUSES,
+  INTEGRATION_MAX_LIMIT,
+  IntegrationChangeStatusRequestSchema,
+  type IntegrationChangeStatusRequest,
+  IntegrationTopQuerySchema,
+  type IntegrationTopQuery,
+} from './api/integrations';
 export { DashboardCountsSchema, type DashboardCounts } from './api/dashboard';
 export { DECISION_REASONS, type DecisionReason, type DecisionReasonStatus } from './enums';
 export {
