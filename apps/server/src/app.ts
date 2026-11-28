@@ -44,7 +44,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerAuthRoutes(app, deps.config);
   registerOpportunityRoutes(app, domainCtx(deps));
   registerOpportunityActionRoutes(app, domainCtx(deps));
-  registerSettingsRoutes(app, domainCtx(deps), deps.config);
+  registerSettingsRoutes(app, domainCtx(deps));
   registerDashboardRoutes(app, domainCtx(deps), deps.config);
   registerStaticAndSpa(app);
 

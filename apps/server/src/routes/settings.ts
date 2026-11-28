@@ -1,23 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 
-import {
-  AppError,
-  enqueue,
-  readSettings,
-  saveSettings,
-  type AppConfig,
-  type DomainCtx,
-} from '@os/core';
+import { AppError, enqueue, readSettings, saveSettings, type DomainCtx } from '@os/core';
 import { apiSuccess, SettingsPayloadSchema } from '@os/shared';
 
 import { API_PREFIX } from '../session';
 
 // 07-api.md §3.4：GET/PUT /settings、POST /settings/rescore
-export function registerSettingsRoutes(
-  app: FastifyInstance,
-  ctx: DomainCtx,
-  config: AppConfig,
-): void {
+export function registerSettingsRoutes(app: FastifyInstance, ctx: DomainCtx): void {
   app.get(`${API_PREFIX}/settings`, async () => {
     const settings = await readSettings(ctx.db);
     return apiSuccess({ preference: settings.preference, policy: settings.policy });
@@ -39,6 +28,4 @@ export function registerSettingsRoutes(
     return reply.status(202).send(apiSuccess({ queued: true }));
   });
 
-  // TODO(T-15)：POST /settings/webhook-test（07 §3.4）
-  void config;
 }

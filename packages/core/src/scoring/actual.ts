@@ -1,4 +1,4 @@
-import type { OpportunityExecution } from '../db/opportunities';
+import type { OpportunityExecution } from '../db/opportunity-detail';
 
 // 04-scoring.md §8：实际收益（复盘）纯函数。
 // actualNet      = contractCents - platformFeeCents - toolCostCents - otherCostCents

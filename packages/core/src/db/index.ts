@@ -1,18 +1,20 @@
 export { createDb, type Db } from './client';
 export {
-  getOpportunityDetail,
   getOpportunityStatus,
   listOpportunities,
-  type AnalysisSummary,
-  type DecisionRecord,
-  type DuplicateOfInfo,
   type ListOpportunitiesQuery,
-  type OpportunityDetail,
-  type OpportunityExecution,
   type OpportunityListItem,
   type OpportunityListResult,
   type OpportunitySortOrder,
 } from './opportunities';
+export {
+  getOpportunityDetail,
+  type AnalysisSummary,
+  type DecisionRecord,
+  type DuplicateOfInfo,
+  type OpportunityDetail,
+  type OpportunityExecution,
+} from './opportunity-detail';
 export {
   getDashboardCounts,
   startOfChinaDay,
