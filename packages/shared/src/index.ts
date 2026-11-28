@@ -7,6 +7,18 @@ export {
   type ProjectAnalysisResult,
   type ComplianceFlag,
 } from './schemas/analysis-result';
+export {
+  AutomationAnalysisSchema,
+  type AutomationAnalysis,
+  ClassificationSchema,
+  type Classification,
+  DimensionSchema,
+  type Dimension,
+  ProjectAnalysisSchema,
+  type ProjectAnalysis,
+  RiskSchema,
+  type Risk,
+} from './schemas/analysis';
 export { PreferenceSchema, type Preference } from './schemas/preference';
 export { ScoringPolicySchema, type ScoringPolicy } from './schemas/scoring-policy';
 export { SourceConfigSchema, type SourceConfig } from './schemas/source-config';

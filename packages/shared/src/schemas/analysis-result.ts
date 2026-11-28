@@ -1,69 +1,51 @@
 import { z } from 'zod';
 
-import { DimensionJudgementSchema } from './score';
+import { ComplianceFlagSchema } from './analysis/common';
+import { AutomationAnalysisSchema } from './analysis/automation';
+import { ProjectAnalysisSchema } from './analysis/project';
 
-// LLM 分析结果 schema 的评分所需最小版本。
-// 05-agent.md §5 会在此正式定义完整 schema（T-10，放 schemas/analysis/），
-// 届时本文件将被完整版取代；字段名与 04-scoring.md §5.2/§5.3 的评分输入一致。
-// 设计未覆盖：完整 schema 中的 summary、risks、customerQuestions 等字段与评分无关，
-// 此处不定义，避免与 T-10 的正式版本冲突。
+// 05-agent.md §5：完整 schema 定义在 schemas/analysis/，本文件从完整 schema
+// 派生评分（04-scoring.md）所需的字段子集，保证评分代码的输入类型不变。
 
-// 05-agent.md §5 合规红线枚举
-export const ComplianceFlagSchema = z.enum([
-  'platform_rule_violation',
-  'fake_content',
-  'bulk_account',
-  'copyright',
-  'personal_data_unauthorized',
-  'illegal',
-  'off_platform_trade',
-]);
-export type ComplianceFlag = z.infer<typeof ComplianceFlagSchema>;
-
-// 04-scoring.md §5.2：开发项目评分输入
-export const EstimatedEffortSchema = z.object({
-  developmentHours: z.number().min(0),
-  testingHours: z.number().min(0),
-  deploymentHours: z.number().min(0),
-  communicationHours: z.number().min(0),
-  confidence: z.number().min(0).max(1),
-});
-export type EstimatedEffort = z.infer<typeof EstimatedEffortSchema>;
-
-export const ProjectAnalysisResultSchema = z.object({
-  commercialValue: DimensionJudgementSchema,
-  techMatch: DimensionJudgementSchema,
-  requirementClarity: DimensionJudgementSchema,
-  deliveryRisk: DimensionJudgementSchema,
-  aiCoverage: z.number().min(0).max(1),
-  estimatedEffort: EstimatedEffortSchema,
-  externalCostsCny: z.number().min(0),
-  complianceFlags: z.array(ComplianceFlagSchema),
-  missingInformation: z.array(z.string()),
-  assumptions: z.array(z.string()),
+// 评分所需的开发项目字段（04-scoring.md §5.2）
+export const ProjectAnalysisResultSchema = ProjectAnalysisSchema.pick({
+  commercialValue: true,
+  techMatch: true,
+  requirementClarity: true,
+  deliveryRisk: true,
+  aiCoverage: true,
+  estimatedEffort: true,
+  externalCostsCny: true,
+  complianceFlags: true,
+  missingInformation: true,
+  assumptions: true,
 });
 export type ProjectAnalysisResult = z.infer<typeof ProjectAnalysisResultSchema>;
 
-// 04-scoring.md §5.3：自动化兼职评分输入
-export const AutomationEffortSchema = z.object({
-  setupHours: z.number().min(0),
-  runs: z.number().int().min(1),
-  humanHoursPerRun: z.number().min(0),
-  aiCostPerRunCny: z.number().min(0),
-  confidence: z.number().min(0).max(1),
-});
-export type AutomationEffort = z.infer<typeof AutomationEffortSchema>;
-
-export const AutomationAnalysisResultSchema = z.object({
-  feasibility: DimensionJudgementSchema,
-  repeatability: DimensionJudgementSchema,
-  humanIntervention: DimensionJudgementSchema,
-  complianceRisk: DimensionJudgementSchema,
-  productizationPotential: DimensionJudgementSchema,
-  effort: AutomationEffortSchema,
-  externalCostsCny: z.number().min(0),
-  complianceFlags: z.array(ComplianceFlagSchema),
-  missingInformation: z.array(z.string()),
-  assumptions: z.array(z.string()),
+// 评分所需的自动化兼职字段（04-scoring.md §5.3）
+export const AutomationAnalysisResultSchema = AutomationAnalysisSchema.pick({
+  feasibility: true,
+  repeatability: true,
+  humanIntervention: true,
+  complianceRisk: true,
+  productizationPotential: true,
+  effort: true,
+  externalCostsCny: true,
+  complianceFlags: true,
+  missingInformation: true,
+  assumptions: true,
 });
 export type AutomationAnalysisResult = z.infer<typeof AutomationAnalysisResultSchema>;
+
+// 完整 schema 与公共类型（Agent、前端复用）
+export { AutomationAnalysisSchema, type AutomationAnalysis } from './analysis/automation';
+export { ClassificationSchema, type Classification } from './analysis/classification';
+export {
+  ComplianceFlagSchema,
+  type ComplianceFlag,
+} from './analysis/common';
+export { ProjectAnalysisSchema, type ProjectAnalysis } from './analysis/project';
+
+// 评分使用的工时/成本子结构类型
+export type EstimatedEffort = z.infer<typeof ProjectAnalysisResultSchema>['estimatedEffort'];
+export type AutomationEffort = z.infer<typeof AutomationAnalysisResultSchema>['effort'];
