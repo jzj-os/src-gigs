@@ -3,7 +3,7 @@ import { beforeAll, afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { PreferenceSchema, ScoringPolicySchema } from '@os/shared';
 
 import { createDb, clearTables, TEST_DATABASE_URL, type Db } from '../testing';
-import { AppError } from '../errors';
+import type { AppError } from '../errors';
 import { readSettings } from './settings';
 
 describe('readSettings（集成）', () => {

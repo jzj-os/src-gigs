@@ -1,7 +1,7 @@
 // 03-domain.md §8：changeStatus — assertTransition → 更新 status → 写 decision；
 // accepted 自动创建空 ExecutionRecord；completed 校验交付状态。
 import { AppError } from '../../errors';
-import type { Opportunity } from '../../generated/models';
+import type { Prisma, Opportunity } from '../../generated/client';
 import type { OpportunityStatus } from '../../generated/enums';
 import { assertTransition } from '../status-machine';
 import type { DomainCtx } from './ctx';
@@ -46,7 +46,7 @@ export async function changeStatus(
   });
 }
 
-type TxClient = Parameters<Parameters<import('../../db/client').Db['$transaction']>[0]>[0];
+type TxClient = Prisma.TransactionClient;
 
 // 03 §1.1：转为 completed 要求 deliveryStatus 为 delivered 或 cancelled
 async function assertDeliveryClosed(tx: TxClient, opportunityId: string): Promise<void> {

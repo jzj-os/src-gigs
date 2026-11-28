@@ -1,7 +1,7 @@
 // 03-domain.md §8：updateOpportunityFields — 改过的字段名并入 userEditedFields；
 // 改 category 时 categoryByUser=true；contentHash 按（title|description|budgetText|deadlineAt）重算。
 import { AppError } from '../../errors';
-import type { Opportunity } from '../../generated/models';
+import type { Opportunity } from '../../generated/client';
 import type { Category } from '../../generated/enums';
 import { contentHash } from '../content-hash';
 import type { DomainCtx } from './ctx';

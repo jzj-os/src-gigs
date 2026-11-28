@@ -1,7 +1,5 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 
-import type { NormalizedOpportunity } from '@os/shared';
-
 import { createDomainHarness, seedSource, type DomainHarness } from '../../testing/domain-harness';
 import { makeNormalizedOpportunity } from './create-manual.fixtures';
 import { createManualOpportunity } from './create-manual-opportunity';

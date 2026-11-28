@@ -4,7 +4,7 @@
 import type { NormalizedOpportunity } from '@os/shared';
 
 import { AppError } from '../../errors';
-import type { Opportunity } from '../../generated/models';
+import type { Opportunity } from '../../generated/client';
 import { appendEvent as defaultAppendEvent } from '../../events/outbox';
 import { enqueue } from '../../queue';
 import { contentHash } from '../content-hash';

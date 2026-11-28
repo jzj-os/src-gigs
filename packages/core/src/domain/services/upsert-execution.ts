@@ -1,6 +1,6 @@
 // 03-domain.md §8：upsertExecution — 按 opportunityId upsert execution_records。
 import { AppError } from '../../errors';
-import type { ExecutionRecord } from '../../generated/models';
+import type { ExecutionRecord } from '../../generated/client';
 import type { Prisma } from '../../generated/client';
 import type { DomainCtx } from './ctx';
 
