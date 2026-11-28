@@ -21,3 +21,8 @@ export {
   type DashboardCountsQuery,
   type DashboardCountsResult,
 } from './dashboard';
+export {
+  getOpportunitySummary,
+  type OpportunitySummary,
+  type SummaryRisk,
+} from './opportunity-summary';

@@ -22,6 +22,7 @@ import { createCollectionHandler } from './handlers/collection';
 import { createMaintenanceHandler } from './handlers/maintenance';
 import { registerHandlers, type WorkerHandlers } from './handlers';
 import { SOURCE_SYNC_INTERVAL_MS, startScheduleSync } from './sync-schedules';
+import { WEBHOOK_DISPATCH_INTERVAL_MS, startWebhookDispatch } from './webhook-dispatch';
 
 // 03-domain.md §7：maintenance 定时（Asia/Shanghai）。
 const MAINTENANCE_SCHEDULES = [
@@ -80,6 +81,13 @@ async function main(): Promise<void> {
     tz: 'Asia/Shanghai',
     log,
   });
+  const webhookDispatch = startWebhookDispatch(db, {
+    webhookUrl: config.webhook.url,
+    secret: config.webhook.secret,
+    events: config.webhook.events,
+    intervalMs: WEBHOOK_DISPATCH_INTERVAL_MS,
+    log,
+  });
   const heartbeat = startHeartbeat(db);
   log.info('worker started');
 
@@ -89,6 +97,7 @@ async function main(): Promise<void> {
     shuttingDown = true;
     log.info('worker stopping');
     scheduleSync.stop();
+    webhookDispatch.stop();
     heartbeat.stop();
     await destroyBoss(boss); // graceful，最多等 SHUTDOWN_TIMEOUT_SECONDS
     await db.$disconnect();
