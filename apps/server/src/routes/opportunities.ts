@@ -51,8 +51,10 @@ export function registerOpportunityRoutes(app: FastifyInstance, ctx: DomainCtx):
         });
       }
       const input = body.kind === 'text' ? fromText(body.text) : fromFields(body);
-      // TODO(T-09): analyze=false 时 analysisStatus=none（下个循环补测试与实现）
-      const opportunity = await createManualOpportunity(ctx, input);
+      // 07 §3.1：analyze 默认 true
+      const opportunity = await createManualOpportunity(ctx, input, {
+        analyze: body.analyze ?? true,
+      });
       return reply.status(201).send(apiSuccess(opportunity));
     },
   );
