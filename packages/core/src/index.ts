@@ -79,3 +79,4 @@ export {
   SIGNATURE_TOLERANCE_SECONDS,
   type VerifyHeaders,
 } from './events/signature';
+export { sendWebhookTest, type WebhookTestRequest } from './events/webhook-test';

@@ -26,6 +26,8 @@ export interface AppDeps {
   config: AppConfig;
   /** pg-boss 实例：server 只做 send；为 null 时 /settings/rescore 返回 503 */
   boss?: DomainCtx['boss'];
+  /** 注入 fetch（webhook-test 端点用，测试替换）；默认 globalThis.fetch */
+  fetch?: typeof fetch;
 }
 
 const API_PREFIX = '/api/v1';
@@ -45,7 +47,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerAuthRoutes(app, deps.config);
   registerOpportunityRoutes(app, domainCtx(deps));
   registerOpportunityActionRoutes(app, domainCtx(deps));
-  registerSettingsRoutes(app, domainCtx(deps));
+  registerSettingsRoutes(app, domainCtx(deps), deps.config.webhook, deps.fetch ?? globalThis.fetch);
   registerIntegrationRoutes(app, domainCtx(deps));
   registerDashboardRoutes(app, domainCtx(deps), deps.config);
   registerStaticAndSpa(app);
