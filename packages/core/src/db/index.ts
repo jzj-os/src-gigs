@@ -17,9 +17,15 @@ export {
 } from './opportunity-detail';
 export {
   getDashboardCounts,
+  getDashboardAlerts,
+  getDashboardSources,
   startOfChinaDay,
+  WORKER_DOWN_AFTER_MS,
+  type DashboardAlertsResult,
   type DashboardCountsQuery,
   type DashboardCountsResult,
+  type DashboardSource,
+  type PausedSource,
 } from './dashboard';
 export {
   getOpportunitySummary,

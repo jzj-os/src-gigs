@@ -1,7 +1,30 @@
-import type { OpportunityStatus } from '../generated/enums';
+import type { OpportunityStatus, SessionStatus } from '../generated/enums';
 import type { Db } from './client';
 
-// 07-api.md §3.3：Dashboard counts 与当日 LLM 花费（alerts/sources/top 由 T-15 补齐）
+// 07-api.md §3.3：Dashboard counts、alerts、sources 与当日 LLM 花费。
+
+// worker 心跳超过 2 分钟视为未运行（07 §3.3）
+export const WORKER_DOWN_AFTER_MS = 2 * 60 * 1000;
+
+export interface PausedSource {
+  readonly code: string;
+  readonly name: string;
+  readonly pausedReason: string;
+}
+
+export interface DashboardAlertsResult {
+  readonly workerDown: boolean;
+  readonly pausedSources: readonly PausedSource[];
+}
+
+export interface DashboardSource {
+  readonly code: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly sessionStatus: SessionStatus;
+  readonly pausedReason: string | null;
+  readonly lastCollectedAt: Date | null;
+}
 
 export interface DashboardCountsQuery {
   readonly now: Date;
@@ -28,7 +51,9 @@ export interface DashboardCountsResult {
 export function startOfChinaDay(now: Date): Date {
   const CHINA_OFFSET_MS = 8 * 60 * 60 * 1000;
   const shifted = now.getTime() + CHINA_OFFSET_MS;
-  return new Date(Math.floor(shifted / (24 * 60 * 60 * 1000)) * (24 * 60 * 60 * 1000) - CHINA_OFFSET_MS);
+  return new Date(
+    Math.floor(shifted / (24 * 60 * 60 * 1000)) * (24 * 60 * 60 * 1000) - CHINA_OFFSET_MS,
+  );
 }
 
 export async function getDashboardCounts(
@@ -65,4 +90,45 @@ export async function getDashboardCounts(
     llmCostTodayUsd: costRows._sum.costUsd ?? 0,
     llmBudgetUsd: query.llmBudgetUsd,
   };
+}
+
+/** worker 未运行判断 + 被暂停的来源列表（07 §3.3 alerts） */
+export async function getDashboardAlerts(
+  db: Db,
+  query: { readonly now: Date; readonly workerDownAfterMs?: number },
+): Promise<DashboardAlertsResult> {
+  const threshold = query.workerDownAfterMs ?? WORKER_DOWN_AFTER_MS;
+  const [heartbeat, pausedRows] = await Promise.all([
+    db.workerHeartbeat.findUnique({ where: { id: 'worker' }, select: { beatAt: true } }),
+    db.source.findMany({
+      where: { pausedReason: { not: null } },
+      select: { code: true, name: true, pausedReason: true },
+      orderBy: { code: 'asc' },
+    }),
+  ]);
+  const beatAt = heartbeat?.beatAt ?? null;
+  const pausedSources = pausedRows.flatMap((row) =>
+    row.pausedReason === null
+      ? []
+      : [{ code: row.code, name: row.name, pausedReason: row.pausedReason }],
+  );
+  return {
+    workerDown: beatAt === null || query.now.getTime() - beatAt.getTime() > threshold,
+    pausedSources,
+  };
+}
+
+/** 来源状态卡数据（07 §3.3 sources） */
+export async function getDashboardSources(db: Db): Promise<readonly DashboardSource[]> {
+  return db.source.findMany({
+    select: {
+      code: true,
+      name: true,
+      enabled: true,
+      sessionStatus: true,
+      pausedReason: true,
+      lastCollectedAt: true,
+    },
+    orderBy: { code: 'asc' },
+  });
 }
