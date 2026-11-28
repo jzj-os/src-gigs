@@ -167,3 +167,13 @@ describe('createScoutAgent', () => {
     }
   });
 });
+
+describe('createScoutAgent.loadSkill', () => {
+  it('暴露 skill 元数据供 handler 预写 analyses 行', () => {
+    const llm = createFakeLlm({});
+    const agent = createScoutAgent({ llm, maxOutputTokens: 8000 });
+    const skill = agent.loadSkill('classify');
+    expect(skill.skillVersion).toBe('classify@1.0.0');
+    expect(skill.systemPrompt).toContain('# Classify');
+  });
+});

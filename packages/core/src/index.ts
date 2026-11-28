@@ -47,3 +47,5 @@ export {
 export { createPiLlmClient, type LlmClient, type LlmConfig } from './agent/llm-client';
 export { extractJson } from './agent/json-extract';
 export type { AgentRun, RunMeta } from './agent/run-structured';
+export { buildUserPrompt } from './agent/prompt-builder';
+export type { LoadedSkill, SkillId } from './agent/skills-loader';
