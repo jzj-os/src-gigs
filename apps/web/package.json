@@ -17,6 +17,7 @@
     "react-router": "8.5.3"
   },
   "devDependencies": {
+    "@os/core": "workspace:*",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.3",
