@@ -143,9 +143,13 @@ describe('runStructured', () => {
     });
   });
 
-  it('skill 未命中预设时报 LLM_UNAVAILABLE，details 说明未配置脚本', async () => {
+  it('system 不含任何 skill 名时报 LLM_UNAVAILABLE，details 说明未配置脚本', async () => {
     const llm = createFakeLlm({});
-    await expect(runStructured(baseOpts(llm))).rejects.toMatchObject({
+    const opts = {
+      ...baseOpts(llm),
+      skill: { ...SKILL, name: 'no-skill', systemPrompt: '系统提示词' },
+    };
+    await expect(runStructured(opts)).rejects.toMatchObject({
       code: 'LLM_UNAVAILABLE',
       details: expect.stringMatching(/scripted/i),
     });
