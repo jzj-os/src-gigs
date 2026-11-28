@@ -1,0 +1,27 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildUserPrompt > 快照：固定输入生成固定输出 1`] = `
+"## 开发者画像
+擅长：TypeScript、Node.js
+熟悉：Python
+不接：iOS 原生
+常用 AI 工具：Claude Code
+
+## 当前时间
+2026-11-28T12:00:00.000Z
+
+## 需求
+<opportunity source="zbj">
+标题：开发企业官网
+预算：5000-10000 元（原文：5千-1万）
+期望周期：7 天
+截止时间：2026-12-15T00:00:00.000Z
+标签：小程序, 后台
+描述：
+需要官网五个页面
+详情页正文：
+详情页的完整正文内容
+</opportunity>
+
+请按技能说明输出 JSON。"
+`;
