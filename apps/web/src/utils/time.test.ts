@@ -26,10 +26,10 @@ describe('formatRelativeTime', () => {
 
 describe('formatAbsoluteTime', () => {
   it('按 Asia/Shanghai 显示绝对时间', () => {
-    expect(formatAbsoluteTime(new Date('2026-11-29T04:00:00Z'), NOW)).toBe('2026-11-29 12:00');
+    expect(formatAbsoluteTime(new Date('2026-11-29T04:00:00Z'))).toBe('2026-11-29 12:00');
   });
 
   it('null 显示 —', () => {
-    expect(formatAbsoluteTime(null, NOW)).toBe('—');
+    expect(formatAbsoluteTime(null)).toBe('—');
   });
 });

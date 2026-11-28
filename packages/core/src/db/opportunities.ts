@@ -12,6 +12,7 @@ export interface ListOpportunitiesQuery {
   readonly category?: readonly Category[];
   readonly status: readonly OpportunityStatus[];
   readonly analysisStatus?: readonly AnalysisStatus[];
+  readonly recommendation?: readonly string[];
   readonly scoreMin?: number;
   readonly includeExcluded: boolean;
   readonly sort: OpportunitySortOrder;
@@ -98,6 +99,10 @@ function whereConditions(query: ListOpportunitiesQuery): Prisma.Sql[] {
   if (query.analysisStatus !== undefined && query.analysisStatus.length > 0) {
     const values = query.analysisStatus.map((value) => Prisma.sql`${value}`);
     conditions.push(Prisma.sql`o.analysis_status::text IN (${Prisma.join(values)})`);
+  }
+  if (query.recommendation !== undefined && query.recommendation.length > 0) {
+    const values = query.recommendation.map((value) => Prisma.sql`${value}`);
+    conditions.push(Prisma.sql`o.latest_recommendation::text IN (${Prisma.join(values)})`);
   }
   if (query.scoreMin !== undefined) {
     conditions.push(Prisma.sql`o.latest_score >= ${query.scoreMin}`);

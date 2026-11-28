@@ -48,6 +48,7 @@ describe('filtersToSearchParams', () => {
       category: ['development', 'automation'],
       status: ['new'],
       analysisStatus: ['done'],
+      recommendation: ['strong_yes'],
       scoreMin: 80,
       includeExcluded: true,
       sort: 'score',

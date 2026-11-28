@@ -15,11 +15,9 @@ describe('formatMoney', () => {
     expect(formatMoney(0)).toBe('¥0');
   });
 
-  it.each([
-    [null, '未知'],
-    [undefined, '未知'],
-  ])('null/undefined 显示"未知"（%p）', (cents) => {
-    expect(formatMoney(cents)).toBe('未知');
+  it('null/undefined 显示"未知"', () => {
+    expect(formatMoney(null)).toBe('未知');
+    expect(formatMoney(undefined)).toBe('未知');
   });
 });
 

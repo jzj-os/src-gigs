@@ -3,10 +3,12 @@ import {
   CategorySchema,
   OpportunitySortSchema,
   OpportunityStatusSchema,
+  RecommendationSchema,
   type AnalysisStatus,
   type Category,
   type OpportunitySort,
   type OpportunityStatus,
+  type Recommendation,
 } from '@os/shared';
 
 // 08-web.md §3.2：列表筛选状态，与 URL query 双向同步。
@@ -17,6 +19,7 @@ export interface OpportunityFilters {
   readonly category: readonly Category[];
   readonly status: readonly OpportunityStatus[];
   readonly analysisStatus: readonly AnalysisStatus[];
+  readonly recommendation: readonly Recommendation[];
   readonly scoreMin: number | null;
   // API 只有 includeExcluded 一个参数，同时控制重复与已排除的显示
   readonly includeExcluded: boolean;
@@ -33,6 +36,7 @@ export const DEFAULT_FILTERS: OpportunityFilters = {
   category: [],
   status: ['new', 'following', 'watching'],
   analysisStatus: [],
+  recommendation: [],
   scoreMin: null,
   includeExcluded: false,
   sort: 'priority',
@@ -58,6 +62,7 @@ function parsePositiveInt(value: string | null): number | null {
 const STATUS_VALUES = enumValues(OpportunityStatusSchema) as OpportunityStatus[];
 const CATEGORY_VALUES = enumValues(CategorySchema) as Category[];
 const ANALYSIS_STATUS_VALUES = enumValues(AnalysisStatusSchema) as AnalysisStatus[];
+const RECOMMENDATION_VALUES = enumValues(RecommendationSchema) as Recommendation[];
 const SORT_VALUES = enumValues(OpportunitySortSchema) as OpportunitySort[];
 
 export function parseFilters(params: URLSearchParams): OpportunityFilters {
@@ -73,6 +78,7 @@ export function parseFilters(params: URLSearchParams): OpportunityFilters {
     category: parseEnumArray(params, 'category', CATEGORY_VALUES),
     status: status.length > 0 ? status : DEFAULT_FILTERS.status,
     analysisStatus: parseEnumArray(params, 'analysisStatus', ANALYSIS_STATUS_VALUES),
+    recommendation: parseEnumArray(params, 'recommendation', RECOMMENDATION_VALUES),
     scoreMin: scoreMinRaw,
     includeExcluded: params.get('includeExcluded') === 'true',
     sort: sortRaw !== null && (SORT_VALUES as string[]).includes(sortRaw)
@@ -86,7 +92,7 @@ export function parseFilters(params: URLSearchParams): OpportunityFilters {
 export function filtersToSearchParams(filters: OpportunityFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (filters.q !== '') params.set('q', filters.q);
-  for (const key of ['source', 'category', 'analysisStatus'] as const) {
+  for (const key of ['source', 'category', 'analysisStatus', 'recommendation'] as const) {
     for (const value of filters[key]) {
       params.append(key, value);
     }
@@ -116,6 +122,7 @@ export function toApiQuery(filters: OpportunityFilters): Record<string, unknown>
     category: filters.category.length > 0 ? filters.category : undefined,
     status: filters.status.length > 0 ? filters.status : undefined,
     analysisStatus: filters.analysisStatus.length > 0 ? filters.analysisStatus : undefined,
+    recommendation: filters.recommendation.length > 0 ? filters.recommendation : undefined,
     scoreMin: filters.scoreMin ?? undefined,
     includeExcluded: filters.includeExcluded,
     sort: filters.sort,

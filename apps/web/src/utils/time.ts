@@ -24,10 +24,7 @@ function formatDateString(date: Date | string): string {
   return formatAbsoluteTime(date).slice(0, 'YYYY-MM-DD'.length);
 }
 
-export function formatAbsoluteTime(
-  date: Date | string | null,
-  now: Date = new Date(),
-): string {
+export function formatAbsoluteTime(date: Date | string | null): string {
   if (date === null) return DASH;
   const formatter = new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'Asia/Shanghai',
