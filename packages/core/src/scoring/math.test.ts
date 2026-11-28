@@ -11,6 +11,10 @@ const CURVE: ReadonlyArray<readonly [number, number]> = [
 ];
 
 describe('interpolate', () => {
+  it('曲线为空时抛出 RangeError', () => {
+    expect(() => interpolate([], 1)).toThrow(RangeError);
+  });
+
   it('在两个锚点之间线性插值（时薪比 0.75 → 50）', () => {
     expect(interpolate(CURVE, 0.75)).toBe(50);
   });

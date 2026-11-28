@@ -22,11 +22,8 @@ export function interpolate(curve: ScoreCurve, x: number): number {
       lower = anchor;
       continue;
     }
-    // anchor 是第一个 x 右侧的锚点
+    // anchor 是第一个 x 右侧的锚点；lower 的 x 恒小于 anchor 的 x
     const [lowerX, lowerY] = lower;
-    if (anchorX === lowerX) {
-      return anchorY;
-    }
     return lowerY + ((anchorY - lowerY) * (x - lowerX)) / (anchorX - lowerX);
   }
   return last[1];
