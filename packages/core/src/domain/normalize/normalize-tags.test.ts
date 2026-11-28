@@ -10,10 +10,10 @@ describe('normalizeTags', () => {
     ]);
   });
 
-  it('最多保留 20 个', () => {
+  it(`最多保留 ${MAX_TAGS} 个`, () => {
     const tags = Array.from({ length: 25 }, (_, i) => `标签${i + 1}`);
     const result = normalizeTags(tags);
-    expect(result).toHaveLength(20);
-    expect(result).toEqual(tags.slice(0, 20));
+    expect(result).toHaveLength(MAX_TAGS);
+    expect(result).toEqual(tags.slice(0, MAX_TAGS));
   });
 });
