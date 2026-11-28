@@ -38,3 +38,12 @@ export {
 export { findRecentItems, touchOpportunitiesLastSeen } from './db/collected-items';
 export { computeActual, type ActualResult } from './scoring/actual';
 export type { OpportunityExecution } from './db';
+export {
+  createScoutAgent,
+  type AnalysisContext,
+  type ScoutAgentConfig,
+  type ScoutAgentService,
+} from './agent';
+export { createPiLlmClient, type LlmClient, type LlmConfig } from './agent/llm-client';
+export { extractJson } from './agent/json-extract';
+export type { AgentRun, RunMeta } from './agent/run-structured';

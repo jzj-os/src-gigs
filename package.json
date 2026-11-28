@@ -12,6 +12,7 @@
     "start:server": "pnpm --filter @os/server start",
     "start:worker": "pnpm --filter @os/worker start",
     "cli": "pnpm --filter @os/worker cli",
+    "try": "pnpm --filter @os/core exec tsx src/agent/try.ts",
     "build": "pnpm -r build",
     "generate": "pnpm --filter @os/core exec prisma generate",
     "lint": "eslint .",

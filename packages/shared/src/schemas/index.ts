@@ -5,6 +5,22 @@ export {
   type ProjectAnalysisResult,
   type ComplianceFlag,
 } from './analysis-result';
+export {
+  AutomationAnalysisSchema,
+  type AutomationAnalysis,
+  ClassificationSchema,
+  type Classification,
+  DimensionSchema,
+  type Dimension,
+  LevelSchema,
+  type Level,
+  ProjectAnalysisSchema,
+  type ProjectAnalysis,
+  RiskSchema,
+  type Risk,
+  type RiskSeverity,
+  type RiskType,
+} from './analysis';
 export { PreferenceSchema, type Preference } from './preference';
 export {
   DimensionJudgementSchema,
