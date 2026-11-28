@@ -11,6 +11,8 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@os/shared": "workspace:*"
+    "@os/shared": "workspace:*",
+    "pino": "10.4.0",
+    "zod": "4.6.7"
   }
 }
