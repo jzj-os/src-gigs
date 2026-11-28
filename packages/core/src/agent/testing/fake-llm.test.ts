@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  AutomationAnalysisSchema,
-  ClassificationSchema,
-  ProjectAnalysisSchema,
-} from '@os/shared';
+import { AutomationAnalysisSchema, ClassificationSchema, ProjectAnalysisSchema } from '@os/shared';
 
 import { createFakeLlm } from './fake-llm';
 
@@ -56,9 +52,7 @@ describe('createFakeLlm 内置默认脚本', () => {
 
   it('自定义脚本优先于内置默认', async () => {
     const llm = createFakeLlm({
-      classify: [
-        JSON.stringify({ category: 'automation', confidence: 0.8, reason: '自定义' }),
-      ],
+      classify: [JSON.stringify({ category: 'automation', confidence: 0.8, reason: '自定义' })],
     });
     const res = await llm.complete({
       system: 'skill: classify',

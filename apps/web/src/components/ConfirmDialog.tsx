@@ -14,9 +14,7 @@ export function ScheduleConfirmDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
       <div className="w-full max-w-md space-y-4 rounded-lg bg-white p-5 shadow-lg">
         <h3 className="text-base font-semibold">开启定时采集</h3>
-        <p className="text-sm text-neutral-600">
-          请确认已阅读该平台服务条款，自动访问符合平台规则
-        </p>
+        <p className="text-sm text-neutral-600">请确认已阅读该平台服务条款，自动访问符合平台规则</p>
         {error !== null && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
           <button

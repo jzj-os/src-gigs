@@ -77,7 +77,12 @@ export const CreateOpportunityRequestSchema = z.discriminatedUnion('kind', [
     durationDays: z.number().int().positive().optional(),
     deadlineAt: z.iso.datetime().optional(),
     tags: z.array(z.string().min(1)).optional(),
-    sourceUrl: z.string().url().optional(),
+    // 仅允许 http(s)，防止 javascript: 等协议进入前端链接
+    sourceUrl: z
+      .string()
+      .url()
+      .refine((url) => /^https?:\/\//.test(url), '只允许 http(s) 链接')
+      .optional(),
     analyze: z.boolean().optional(),
   }),
 ]);

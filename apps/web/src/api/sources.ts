@@ -44,7 +44,10 @@ export function useSources() {
 export function usePatchSource() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { code: string; patch: { enabled?: boolean; scheduleEnabled?: boolean; config?: SourceConfig } }) =>
+    mutationFn: (input: {
+      code: string;
+      patch: { enabled?: boolean; scheduleEnabled?: boolean; config?: SourceConfig };
+    }) =>
       api<SourceWithTasksDTO>(`/sources/${input.code}`, {
         method: 'PATCH',
         body: JSON.stringify(input.patch),

@@ -6,6 +6,7 @@ version: 1.0.0
 # Automation Scout
 
 ## 任务
+
 对 `<opportunity>` 标签内的自动化兼职类需求做完整分析，逐项输出：
 
 1. 概括需求：summary。
@@ -19,6 +20,7 @@ version: 1.0.0
 9. 跟进建议 followUpAdvice。
 
 ## 输出结构
+
 - summary：≤500 字的需求概括。
 - workflow：1–20 步，每步 step ≤200 字，automatable ∈ full/partial/manual，method ∈ script/rpa/llm/agent/human。
 - inputRequirements / outputRequirements / acceptanceCriteria：各 ≤10 条。
@@ -34,6 +36,7 @@ version: 1.0.0
 - followUpAdvice：≤500 字。
 
 ## 输出示例
+
 ```json
 {
   "summary": "客户需要每天把三个电商平台的订单导出并整理成统一格式的日报表，长期按月合作。",

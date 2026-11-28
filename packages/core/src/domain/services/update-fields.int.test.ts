@@ -1,10 +1,6 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 
-import {
-  createDomainHarness,
-  seedSource,
-  type DomainHarness,
-} from '../../testing/domain-harness';
+import { createDomainHarness, seedSource, type DomainHarness } from '../../testing/domain-harness';
 import { makeOpportunityInput } from '../../testing/factories';
 import { contentHash } from '../content-hash';
 import { updateOpportunityFields, type EditableFields } from './update-opportunity-fields';
@@ -99,7 +95,11 @@ describe('updateOpportunityFields（集成）', () => {
     await harness.reset();
     const patch: EditableFields = { title: '任意' };
     await expect(
-      updateOpportunityFields({ ...harness.ctx, now: NOW }, '01933d2e-8f26-7a2a-b3d4-9f8e7d6c5b4a', patch),
+      updateOpportunityFields(
+        { ...harness.ctx, now: NOW },
+        '01933d2e-8f26-7a2a-b3d4-9f8e7d6c5b4a',
+        patch,
+      ),
     ).rejects.toSatisfy((error: { code?: string }) => error.code === 'OPPORTUNITY_NOT_FOUND');
   });
 });

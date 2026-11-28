@@ -175,10 +175,7 @@ export async function listOpportunities(
 }
 
 /** 仅查状态，供路由守卫使用（如 PUT /:id/execution 的 409 判断） */
-export async function getOpportunityStatus(
-  db: Db,
-  id: string,
-): Promise<OpportunityStatus | null> {
+export async function getOpportunityStatus(db: Db, id: string): Promise<OpportunityStatus | null> {
   const row = await db.opportunity.findUnique({ where: { id }, select: { status: true } });
   return row?.status ?? null;
 }

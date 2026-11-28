@@ -29,7 +29,14 @@ export function CollectionTab(): React.JSX.Element {
 
   return (
     <div className="space-y-2">
-      <StatusFilter value={status} options={STATUS_OPTIONS} onChange={(v) => { setStatus(v); setPage(1); }} />
+      <StatusFilter
+        value={status}
+        options={STATUS_OPTIONS}
+        onChange={(v) => {
+          setStatus(v);
+          setPage(1);
+        }}
+      />
       <DataTable
         columns={[
           { key: 'source', header: '来源', render: (t) => t.sourceName },
@@ -38,7 +45,8 @@ export function CollectionTab(): React.JSX.Element {
           {
             key: 'counts',
             header: '找到/新增/更新/跳过/失败',
-            render: (t) => `${t.itemsFound} / ${t.itemsCreated} / ${t.itemsUpdated} / ${t.itemsSkipped} / ${t.detailFailed}`,
+            render: (t) =>
+              `${t.itemsFound} / ${t.itemsCreated} / ${t.itemsUpdated} / ${t.itemsSkipped} / ${t.detailFailed}`,
           },
           { key: 'started', header: '开始时间', render: (t) => formatAbsoluteTime(t.startedAt) },
           {
@@ -50,7 +58,7 @@ export function CollectionTab(): React.JSX.Element {
             key: 'error',
             header: '错误',
             className: 'max-w-40 truncate',
-            render: (t) => (t.errorMessage ?? t.errorCode ?? '—'),
+            render: (t) => t.errorMessage ?? t.errorCode ?? '—',
           },
         ]}
         rows={items}

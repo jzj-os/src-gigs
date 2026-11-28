@@ -8,9 +8,7 @@ export function SourcesPage(): React.JSX.Element {
 
   if (sources.isPending) return <SkeletonRows rows={3} />;
   if (sources.isError) {
-    return (
-      <ErrorState message={sources.error.message} onRetry={() => void sources.refetch()} />
-    );
+    return <ErrorState message={sources.error.message} onRetry={() => void sources.refetch()} />;
   }
 
   return (
@@ -19,7 +17,9 @@ export function SourcesPage(): React.JSX.Element {
       {(sources.data ?? []).map((source) => (
         <SourceCard key={source.code} source={source} />
       ))}
-      {(sources.data ?? []).length === 0 && <EmptyState hint="没有来源。运行 pnpm cli seed 初始化。" />}
+      {(sources.data ?? []).length === 0 && (
+        <EmptyState hint="没有来源。运行 pnpm cli seed 初始化。" />
+      )}
     </div>
   );
 }

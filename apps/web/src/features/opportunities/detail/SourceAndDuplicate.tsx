@@ -30,7 +30,10 @@ export function SourceAndDuplicate({
       </div>
       {duplicateOf !== null && (
         <div className="rounded bg-yellow-50 p-2 text-xs text-yellow-800">
-          疑似与 <Link to={`/opportunities/${duplicateOf.id}`} className="underline">{duplicateOf.title}</Link>{' '}
+          疑似与{' '}
+          <Link to={`/opportunities/${duplicateOf.id}`} className="underline">
+            {duplicateOf.title}
+          </Link>{' '}
           重复（{sourceLabel(duplicateOf.sourceCode)}）
         </div>
       )}

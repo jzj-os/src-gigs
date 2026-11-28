@@ -2,11 +2,7 @@ import { useState } from 'react';
 
 import type { ScoringPolicy } from '@os/shared';
 
-import {
-  formValuesToPolicy,
-  policyToFormValues,
-  type PolicyFormValues,
-} from './settings-form';
+import { formValuesToPolicy, policyToFormValues, type PolicyFormValues } from './settings-form';
 
 const DEV_LABELS: Record<string, string> = {
   commercialValue: '商业价值',
@@ -43,7 +39,11 @@ export function PolicyForm({
   const [values, setValues] = useState<PolicyFormValues>(() => policyToFormValues(policy));
   const [error, setError] = useState<string | null>(null);
 
-  function updateWeight(group: 'developmentWeights' | 'automationWeights', key: string, value: string): void {
+  function updateWeight(
+    group: 'developmentWeights' | 'automationWeights',
+    key: string,
+    value: string,
+  ): void {
     setValues((prev) => ({ ...prev, [group]: { ...prev[group], [key]: value } }));
   }
 
@@ -82,7 +82,10 @@ export function PolicyForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4"
+    >
       <h2 className="text-base font-semibold">评分策略</h2>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -101,10 +104,26 @@ export function PolicyForm({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <TextField label="unknown 保守分（0-100）" value={values.unknownDimensionScore} onChange={(v) => setValues((p) => ({ ...p, unknownDimensionScore: v }))} />
-        <TextField label="不确定性缓冲上限（0-1）" value={values.uncertaintyBufferMax} onChange={(v) => setValues((p) => ({ ...p, uncertaintyBufferMax: v }))} />
-        <TextField label="报价上浮系数（≥1）" value={values.priceHighMultiplier} onChange={(v) => setValues((p) => ({ ...p, priceHighMultiplier: v }))} />
-        <TextField label="报价取整（元）" value={values.priceRoundingYuan} onChange={(v) => setValues((p) => ({ ...p, priceRoundingYuan: v }))} />
+        <TextField
+          label="unknown 保守分（0-100）"
+          value={values.unknownDimensionScore}
+          onChange={(v) => setValues((p) => ({ ...p, unknownDimensionScore: v }))}
+        />
+        <TextField
+          label="不确定性缓冲上限（0-1）"
+          value={values.uncertaintyBufferMax}
+          onChange={(v) => setValues((p) => ({ ...p, uncertaintyBufferMax: v }))}
+        />
+        <TextField
+          label="报价上浮系数（≥1）"
+          value={values.priceHighMultiplier}
+          onChange={(v) => setValues((p) => ({ ...p, priceHighMultiplier: v }))}
+        />
+        <TextField
+          label="报价取整（元）"
+          value={values.priceRoundingYuan}
+          onChange={(v) => setValues((p) => ({ ...p, priceRoundingYuan: v }))}
+        />
       </div>
 
       <div className="space-y-2">
@@ -149,10 +168,26 @@ export function PolicyForm({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">
-        <TextField label="强烈推荐：最低分" value={values.strongYesMinScore} onChange={(v) => setValues((p) => ({ ...p, strongYesMinScore: v }))} />
-        <TextField label="强烈推荐：最低置信度" value={values.strongYesMinConfidence} onChange={(v) => setValues((p) => ({ ...p, strongYesMinConfidence: v }))} />
-        <TextField label="推荐：最低分" value={values.yesMinScore} onChange={(v) => setValues((p) => ({ ...p, yesMinScore: v }))} />
-        <TextField label="一般：最低分" value={values.maybeMinScore} onChange={(v) => setValues((p) => ({ ...p, maybeMinScore: v }))} />
+        <TextField
+          label="强烈推荐：最低分"
+          value={values.strongYesMinScore}
+          onChange={(v) => setValues((p) => ({ ...p, strongYesMinScore: v }))}
+        />
+        <TextField
+          label="强烈推荐：最低置信度"
+          value={values.strongYesMinConfidence}
+          onChange={(v) => setValues((p) => ({ ...p, strongYesMinConfidence: v }))}
+        />
+        <TextField
+          label="推荐：最低分"
+          value={values.yesMinScore}
+          onChange={(v) => setValues((p) => ({ ...p, yesMinScore: v }))}
+        />
+        <TextField
+          label="一般：最低分"
+          value={values.maybeMinScore}
+          onChange={(v) => setValues((p) => ({ ...p, maybeMinScore: v }))}
+        />
       </div>
 
       {error !== null && <p className="text-sm text-red-600">{error}</p>}
@@ -183,7 +218,12 @@ function WeightGroup({
       <h3 className="text-sm font-medium text-neutral-600">{title}</h3>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {Object.entries(weights).map(([key, value]) => (
-          <TextField key={key} label={labels[key] ?? key} value={value} onChange={(v) => onChange(key, v)} />
+          <TextField
+            key={key}
+            label={labels[key] ?? key}
+            value={value}
+            onChange={(v) => onChange(key, v)}
+          />
         ))}
       </div>
     </div>

@@ -6,6 +6,7 @@ version: 1.0.0
 # Project Scout
 
 ## 任务
+
 对 `<opportunity>` 标签内的开发类需求做完整分析，逐项输出：
 
 1. 概括需求：summary、businessGoal、functionalScope、deliverables。
@@ -19,6 +20,7 @@ version: 1.0.0
 9. 跟进建议 followUpAdvice：是否值得跟进及沟通策略。
 
 ## 输出结构
+
 - summary：≤500 字的需求概括。
 - businessGoal：≤300 字，客户做这个东西想达成什么。
 - functionalScope：≤20 条，需求明确要做的功能。
@@ -35,6 +37,7 @@ version: 1.0.0
 - followUpAdvice：≤500 字。
 
 ## 输出示例
+
 ```json
 {
   "summary": "客户需要开发一个面向连锁宠物店的小程序，包含在线预约、会员卡和订单管理，交付含后台的完整系统。",

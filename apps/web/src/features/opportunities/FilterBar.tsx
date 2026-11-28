@@ -1,4 +1,9 @@
-import { AnalysisStatusSchema, CategorySchema, RecommendationSchema, OpportunityStatusSchema } from '@os/shared';
+import {
+  AnalysisStatusSchema,
+  CategorySchema,
+  RecommendationSchema,
+  OpportunityStatusSchema,
+} from '@os/shared';
 
 import {
   ANALYSIS_STATUS_LABELS,
@@ -61,17 +66,54 @@ export function FilterBar({ filters, onChange, sources }: FilterBarProps): React
     onChange({ ...filters, ...partial, page: 1 });
 
   const sourceOptions = sources.map((code) => ({ value: code, label: code }));
-  const categoryOptions = CategorySchema.options.map((value) => ({ value, label: CATEGORY_LABELS[value] }));
-  const statusOptions = OpportunityStatusSchema.options.map((value) => ({ value, label: STATUS_LABELS[value] }));
-  const analysisOptions = AnalysisStatusSchema.options.map((value) => ({ value, label: ANALYSIS_STATUS_LABELS[value] }));
-  const recommendationOptions = RecommendationSchema.options.map((value) => ({ value, label: RECOMMENDATION_LABELS[value] }));
+  const categoryOptions = CategorySchema.options.map((value) => ({
+    value,
+    label: CATEGORY_LABELS[value],
+  }));
+  const statusOptions = OpportunityStatusSchema.options.map((value) => ({
+    value,
+    label: STATUS_LABELS[value],
+  }));
+  const analysisOptions = AnalysisStatusSchema.options.map((value) => ({
+    value,
+    label: ANALYSIS_STATUS_LABELS[value],
+  }));
+  const recommendationOptions = RecommendationSchema.options.map((value) => ({
+    value,
+    label: RECOMMENDATION_LABELS[value],
+  }));
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <MultiSelect label="来源" options={sourceOptions} selected={filters.source} onToggle={(value) => set({ source: toggle(filters.source, value) })} />
-      <MultiSelect label="分类" options={categoryOptions} selected={filters.category} onToggle={(value) => set({ category: toggle(filters.category, value) })} />
-      <MultiSelect label="业务状态" options={statusOptions} selected={filters.status} onToggle={(value) => set({ status: toggle(filters.status, value) })} />
-      <MultiSelect label="分析状态" options={analysisOptions} selected={filters.analysisStatus} onToggle={(value) => set({ analysisStatus: toggle(filters.analysisStatus, value) })} />
-      <MultiSelect label="推荐等级" options={recommendationOptions} selected={filters.recommendation} onToggle={(value) => set({ recommendation: toggle(filters.recommendation, value) })} />
+      <MultiSelect
+        label="来源"
+        options={sourceOptions}
+        selected={filters.source}
+        onToggle={(value) => set({ source: toggle(filters.source, value) })}
+      />
+      <MultiSelect
+        label="分类"
+        options={categoryOptions}
+        selected={filters.category}
+        onToggle={(value) => set({ category: toggle(filters.category, value) })}
+      />
+      <MultiSelect
+        label="业务状态"
+        options={statusOptions}
+        selected={filters.status}
+        onToggle={(value) => set({ status: toggle(filters.status, value) })}
+      />
+      <MultiSelect
+        label="分析状态"
+        options={analysisOptions}
+        selected={filters.analysisStatus}
+        onToggle={(value) => set({ analysisStatus: toggle(filters.analysisStatus, value) })}
+      />
+      <MultiSelect
+        label="推荐等级"
+        options={recommendationOptions}
+        selected={filters.recommendation}
+        onToggle={(value) => set({ recommendation: toggle(filters.recommendation, value) })}
+      />
       <label className="flex items-center gap-1 text-sm">
         最低分数
         <input
@@ -99,7 +141,9 @@ export function FilterBar({ filters, onChange, sources }: FilterBarProps): React
           className="rounded border border-neutral-300 px-1 py-1"
         >
           {Object.entries(SORT_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
+            <option key={value} value={value}>
+              {label}
+            </option>
           ))}
         </select>
       </label>

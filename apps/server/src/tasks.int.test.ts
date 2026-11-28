@@ -1,10 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { FastifyInstance } from 'fastify';
-import { clearQueue, clearTables, createDb, seedSettings, TEST_DATABASE_URL, type Db } from '@os/core/testing';
+import {
+  clearQueue,
+  clearTables,
+  createDb,
+  seedSettings,
+  TEST_DATABASE_URL,
+  type Db,
+} from '@os/core/testing';
 
 import { buildApp } from './app';
-import { CSRF_HEADERS, createSource, makeTestConfig, seedOpportunity, sessionCookie } from './int-helpers';
+import {
+  CSRF_HEADERS,
+  createSource,
+  makeTestConfig,
+  seedOpportunity,
+  sessionCookie,
+} from './int-helpers';
 
 // 07-api.md §3.3：GET /collection-tasks、/analyses、/outbox-events、POST /outbox-events/:id/retry
 
@@ -45,7 +58,12 @@ describe('GET /collection-tasks（集成）', () => {
     });
     const other = await createSource(db, { code: 'other_src' });
     await db.collectionTask.create({
-      data: { sourceId: other, trigger: 'manual', status: 'failed', startedAt: new Date(2026, 0, 3) },
+      data: {
+        sourceId: other,
+        trigger: 'manual',
+        status: 'failed',
+        startedAt: new Date(2026, 0, 3),
+      },
     });
   });
 
@@ -76,7 +94,11 @@ describe('GET /collection-tasks（集成）', () => {
   });
 
   it('page 分页', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/v1/collection-tasks?page=2', cookies });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/collection-tasks?page=2',
+      cookies,
+    });
     const body = res.json() as { data: unknown[]; meta: { total: number } };
     expect(body.meta.total).toBe(3);
     expect(body.data).toHaveLength(0);
@@ -131,7 +153,11 @@ describe('GET /analyses（集成）', () => {
   });
 
   it('status 筛选与 page 分页', async () => {
-    const failed = await app.inject({ method: 'GET', url: '/api/v1/analyses?status=failed', cookies });
+    const failed = await app.inject({
+      method: 'GET',
+      url: '/api/v1/analyses?status=failed',
+      cookies,
+    });
     expect((failed.json() as { meta: { total: number } }).meta.total).toBe(0);
     const page2 = await app.inject({ method: 'GET', url: '/api/v1/analyses?page=2', cookies });
     expect((page2.json() as { data: unknown[] }).data).toHaveLength(0);
@@ -195,13 +221,21 @@ describe('GET /outbox-events 与 retry（集成）', () => {
   });
 
   it('status 筛选生效', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/v1/outbox-events?status=dead', cookies });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/outbox-events?status=dead',
+      cookies,
+    });
     const body = res.json() as { data: unknown[]; meta: { total: number } };
     expect(body.meta.total).toBe(1);
   });
 
   it('retry 将 dead 重置为 pending，nextRetryAt 清空，attempts 保持', async () => {
-    const list = await app.inject({ method: 'GET', url: '/api/v1/outbox-events?status=dead', cookies });
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/v1/outbox-events?status=dead',
+      cookies,
+    });
     const body = list.json() as { data: Array<{ id: string }> };
     const id = body.data[0]?.id ?? '';
     const res = await app.inject({
@@ -218,7 +252,11 @@ describe('GET /outbox-events 与 retry（集成）', () => {
   });
 
   it('非 dead 事件 retry 返回 409', async () => {
-    const list = await app.inject({ method: 'GET', url: '/api/v1/outbox-events?status=sent', cookies });
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/v1/outbox-events?status=sent',
+      cookies,
+    });
     const body = list.json() as { data: Array<{ id: string }> };
     const id = body.data[0]?.id ?? '';
     const res = await app.inject({

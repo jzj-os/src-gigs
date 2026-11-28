@@ -1,11 +1,7 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 
 import type { AnalysisStatus } from '../../generated/enums';
-import {
-  createDomainHarness,
-  seedSource,
-  type DomainHarness,
-} from '../../testing/domain-harness';
+import { createDomainHarness, seedSource, type DomainHarness } from '../../testing/domain-harness';
 import { makeOpportunityInput } from '../../testing/factories';
 import { requestAnalysis } from './request-analysis';
 
@@ -50,16 +46,19 @@ describe('requestAnalysis（集成）', () => {
     expect(await queuedJobCount(harness)).toBe(1);
   });
 
-  it.each(['queued', 'running'] as const)('analysisStatus=%s 时幂等返回，不重复入队', async (status) => {
-    await harness.reset();
-    const id = await seedOpportunity(harness, status);
+  it.each(['queued', 'running'] as const)(
+    'analysisStatus=%s 时幂等返回，不重复入队',
+    async (status) => {
+      await harness.reset();
+      const id = await seedOpportunity(harness, status);
 
-    await requestAnalysis(harness.ctx, id);
+      await requestAnalysis(harness.ctx, id);
 
-    const opp = await harness.db.opportunity.findUniqueOrThrow({ where: { id } });
-    expect(opp.analysisStatus).toBe(status);
-    expect(await queuedJobCount(harness)).toBe(0);
-  });
+      const opp = await harness.db.opportunity.findUniqueOrThrow({ where: { id } });
+      expect(opp.analysisStatus).toBe(status);
+      expect(await queuedJobCount(harness)).toBe(0);
+    },
+  );
 
   it.each(['done', 'failed', 'needs_review', 'skipped'] as const)(
     'analysisStatus=%s 时重新置为 queued 并入队',

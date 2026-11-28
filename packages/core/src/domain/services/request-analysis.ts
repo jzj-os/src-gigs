@@ -22,6 +22,10 @@ export async function requestAnalysis(
     data: { analysisStatus: 'queued', analysisError: null },
   });
   if (ctx.boss !== null) {
-    await enqueue(ctx.boss, 'analysis', forceCategory ? { opportunityId: id, forceCategory } : { opportunityId: id });
+    await enqueue(
+      ctx.boss,
+      'analysis',
+      forceCategory ? { opportunityId: id, forceCategory } : { opportunityId: id },
+    );
   }
 }

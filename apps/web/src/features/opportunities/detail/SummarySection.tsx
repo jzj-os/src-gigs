@@ -2,8 +2,13 @@ import { buildAnalysisDisplay } from './analysis-display';
 import type { LatestAnalysisDTO } from '../../../api/opportunities';
 
 // 08-web.md §3.3 左栏 3：分析摘要（summary、businessGoal / workflow、followUpAdvice）
-export function SummarySection({ latest }: { latest: LatestAnalysisDTO | null }): React.JSX.Element {
-  const display = latest === null ? null : buildAnalysisDisplay(latest.analysis.result, latest.analysis.type);
+export function SummarySection({
+  latest,
+}: {
+  latest: LatestAnalysisDTO | null;
+}): React.JSX.Element {
+  const display =
+    latest === null ? null : buildAnalysisDisplay(latest.analysis.result, latest.analysis.type);
   if (display === null) {
     return <p className="text-neutral-500">暂无分析摘要。</p>;
   }

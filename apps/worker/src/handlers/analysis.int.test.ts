@@ -322,9 +322,9 @@ describe('analysis handler（集成）', () => {
     scripts['project-scout'] = [{ networkError: 'connection refused' }];
     const id = await seedQueuedOpportunity();
 
-    await expect(
-      handle({ opportunityId: id }, { retryCount: 1, retryLimit: 3 }),
-    ).rejects.toSatisfy((error: { code?: string }) => error.code === 'LLM_UNAVAILABLE');
+    await expect(handle({ opportunityId: id }, { retryCount: 1, retryLimit: 3 })).rejects.toSatisfy(
+      (error: { code?: string }) => error.code === 'LLM_UNAVAILABLE',
+    );
 
     const opportunity = await harness.db.opportunity.findUniqueOrThrow({ where: { id } });
     expect(opportunity.analysisStatus).toBe('running');
@@ -338,9 +338,9 @@ describe('analysis handler（集成）', () => {
     scripts['project-scout'] = [{ networkError: 'connection refused' }];
     const id = await seedQueuedOpportunity();
 
-    await expect(
-      handle({ opportunityId: id }, { retryCount: 3, retryLimit: 3 }),
-    ).rejects.toSatisfy((error: { code?: string }) => error.code === 'LLM_UNAVAILABLE');
+    await expect(handle({ opportunityId: id }, { retryCount: 3, retryLimit: 3 })).rejects.toSatisfy(
+      (error: { code?: string }) => error.code === 'LLM_UNAVAILABLE',
+    );
 
     const opportunity = await harness.db.opportunity.findUniqueOrThrow({ where: { id } });
     expect(opportunity.analysisStatus).toBe('failed');
@@ -401,7 +401,9 @@ describe('analysis handler（集成）', () => {
   });
 
   it('LLM 分类为 automation → 走自动化分析与 scoreAutomation', async () => {
-    scripts.classify = [JSON.stringify({ category: 'automation', confidence: 0.9, reason: '交付物是数据整理结果' })];
+    scripts.classify = [
+      JSON.stringify({ category: 'automation', confidence: 0.9, reason: '交付物是数据整理结果' }),
+    ];
     scripts['automation-scout'] = [HIGH_AUTOMATION];
     const id = await seedQueuedOpportunity();
 

@@ -41,7 +41,9 @@ describe('DimensionJudgementSchema', () => {
   });
 
   it('evidence 至少 1 条、至多 5 条', () => {
-    expect(() => DimensionJudgementSchema.parse({ level: 1, confidence: 0.5, evidence: [] })).toThrow();
+    expect(() =>
+      DimensionJudgementSchema.parse({ level: 1, confidence: 0.5, evidence: [] }),
+    ).toThrow();
     expect(() =>
       DimensionJudgementSchema.parse({
         level: 1,

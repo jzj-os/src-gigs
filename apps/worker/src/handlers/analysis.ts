@@ -1,12 +1,16 @@
 import type { AnalysisPayload, Db, ScoutAgentService } from '@os/core';
 import type { AnalysisContext } from '@os/core';
 import type { createLogger } from '@os/core';
-import { AppError, prefilter, readSettings, scoreAutomation, scoreDevelopment, startOfChinaDay } from '@os/core';
-import type { AnalysisStatus, Category, Preference, ScoringPolicy, ScoreOutput } from '@os/shared';
 import {
-  AutomationAnalysisResultSchema,
-  ProjectAnalysisResultSchema,
-} from '@os/shared';
+  AppError,
+  prefilter,
+  readSettings,
+  scoreAutomation,
+  scoreDevelopment,
+  startOfChinaDay,
+} from '@os/core';
+import type { AnalysisStatus, Category, Preference, ScoringPolicy, ScoreOutput } from '@os/shared';
+import { AutomationAnalysisResultSchema, ProjectAnalysisResultSchema } from '@os/shared';
 
 import { persistScore, type AnalyzableCategory } from './analysis-persist';
 import {
@@ -212,7 +216,14 @@ async function analyzeDetail(
 ): Promise<DetailOutcome> {
   const run =
     category === 'development'
-      ? await runSkill(deps, opportunity.id, 'project', 'project-scout', deps.agent.analyzeProject, ctx)
+      ? await runSkill(
+          deps,
+          opportunity.id,
+          'project',
+          'project-scout',
+          deps.agent.analyzeProject,
+          ctx,
+        )
       : await runSkill(
           deps,
           opportunity.id,

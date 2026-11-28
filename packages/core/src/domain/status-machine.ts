@@ -11,12 +11,8 @@ import type { OpportunityStatus } from '../generated/enums';
 export const STATUS_TRANSITIONS = SHARED_TRANSITIONS;
 
 // 非法转换抛 INVALID_TRANSITION (409)
-export function assertTransition(
-  from: OpportunityStatus,
-  to: OpportunityStatus,
-): void {
-  const allowed: readonly SharedOpportunityStatus[] | undefined =
-    STATUS_TRANSITIONS[from];
+export function assertTransition(from: OpportunityStatus, to: OpportunityStatus): void {
+  const allowed: readonly SharedOpportunityStatus[] | undefined = STATUS_TRANSITIONS[from];
   if (allowed !== undefined && allowed.includes(to)) return;
   throw new AppError('INVALID_TRANSITION', `状态不允许从 ${from} 变为 ${to}`, {
     httpStatus: 409,

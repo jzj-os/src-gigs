@@ -15,11 +15,7 @@ function containsKeyword(text: string, keywords: readonly string[]): number {
   return keywords.filter((keyword) => lower.includes(keyword.toLowerCase())).length;
 }
 
-export function prefilter(
-  o: NormalizedOpportunity,
-  pref: Preference,
-  now: Date,
-): PrefilterResult {
+export function prefilter(o: NormalizedOpportunity, pref: Preference, now: Date): PrefilterResult {
   if (o.deadlineAt !== null && o.deadlineAt.getTime() < now.getTime()) {
     return { excludedReason: 'expired', ruleCategory: null };
   }

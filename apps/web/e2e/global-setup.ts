@@ -29,31 +29,62 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   }
 
   const e2eDir = dirname(fileURLToPath(import.meta.url));
-  workerProcess = spawn('pnpm', ['--filter', '@os/worker', 'exec', 'tsx', 'src/main.ts'], {
-    cwd: e2eDir,
-    env: {
-      ...process.env,
-      DATABASE_URL: TEST_DATABASE_URL,
-      LLM_FAKE: 'true',
-      ADMIN_PASSWORD: 'e2e-admin-password',
-      COOKIE_SECRET: 'c'.repeat(32),
-      LOG_LEVEL: 'warn',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  workerProcess.stdout?.on('data', (chunk: Buffer) => process.stdout.write(`[worker] ${chunk}`));
-  workerProcess.stderr?.on('data', (chunk: Buffer) =>
-    process.stdout.write(`[worker:err] ${chunk}`),
-  );
-  workerProcess.on('error', (error) => {
-    process.stdout.write(`[worker] spawn error: ${error.message}\n`);
-  });
+  try {
+    workerProcess = spawn('pnpm', ['--filter', '@os/worker', 'exec', 'tsx', 'src/main.ts'], {
+      cwd: e2eDir,
+      env: {
+        ...process.env,
+        DATABASE_URL: TEST_DATABASE_URL,
+        LLM_FAKE: 'true',
+        ADMIN_PASSWORD: 'e2e-admin-password',
+        COOKIE_SECRET: 'c'.repeat(32),
+        LOG_LEVEL: 'warn',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true, // 独立进程组，teardown 可整组杀死（pnpm→tsx→node 链路）
+    });
+    workerProcess.stdout?.on('data', (chunk: Buffer) => process.stdout.write(`[worker] ${chunk}`));
+    workerProcess.stderr?.on('data', (chunk: Buffer) =>
+      process.stdout.write(`[worker:err] ${chunk}`),
+    );
+    workerProcess.on('error', (error) => {
+      process.stdout.write(`[worker] spawn error: ${error.message}\n`);
+    });
 
-  await waitForWorker(db);
+    await waitForWorker(db);
+  } catch (error) {
+    await stopWorkerProcess();
+    throw error;
+  }
 
   return async () => {
-    workerProcess?.kill('SIGTERM');
+    await stopWorkerProcess();
   };
+}
+
+// 杀掉整个进程组（detached spawn），SIGTERM 后等退出，5 秒兜底 SIGKILL
+async function stopWorkerProcess(): Promise<void> {
+  const proc = workerProcess;
+  workerProcess = null;
+  if (proc === null || proc.exitCode !== null) return;
+  if (proc.pid !== undefined) {
+    try {
+      process.kill(-proc.pid, 'SIGTERM');
+    } catch {
+      // 进程组可能已退出
+    }
+  }
+  const exited = new Promise<void>((resolve) => proc.once('exit', () => resolve()));
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, 5_000));
+  await Promise.race([exited, timeout]);
+  if (proc.exitCode === null && proc.pid !== undefined) {
+    try {
+      process.kill(-proc.pid, 'SIGKILL');
+    } catch {
+      // 已退出
+    }
+  }
+  await Promise.race([exited, timeout]);
 }
 
 const WORKER_READY_TIMEOUT_MS = 30_000;

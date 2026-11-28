@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { FastifyInstance } from 'fastify';
-import { createBoss, createManualOpportunity, destroyBoss, type Boss, type DomainCtx } from '@os/core';
+import {
+  createBoss,
+  createManualOpportunity,
+  destroyBoss,
+  type Boss,
+  type DomainCtx,
+} from '@os/core';
 import {
   clearQueue,
   createDb,
@@ -73,7 +79,13 @@ describe('商机操作路由（集成）', () => {
   });
 
   const inject = (method: string, url: string, payload?: object) =>
-    app.inject({ method, url, cookies, headers: CSRF_HEADERS, ...(payload === undefined ? {} : { payload }) });
+    app.inject({
+      method,
+      url,
+      cookies,
+      headers: CSRF_HEADERS,
+      ...(payload === undefined ? {} : { payload }),
+    });
 
   const UNKNOWN_ID = '00000000-0000-7000-8000-000000000000';
 
@@ -88,7 +100,9 @@ describe('商机操作路由（集成）', () => {
       expect(res.statusCode).toBe(200);
       const data = res.json().data;
       expect(data.title).toBe('改名后的标题');
-      expect(data.userEditedFields).toEqual(expect.arrayContaining(['title', 'tags', 'deadlineAt']));
+      expect(data.userEditedFields).toEqual(
+        expect.arrayContaining(['title', 'tags', 'deadlineAt']),
+      );
       expect(data.deadlineAt).toBe('2027-01-15T00:00:00.000Z');
     });
 
@@ -101,7 +115,9 @@ describe('商机操作路由（集成）', () => {
 
     it('deadlineAt 传 null 清空截止时间', async () => {
       const id = await makeOpp(false);
-      await inject('PATCH', `/api/v1/opportunities/${id}`, { deadlineAt: '2027-01-15T00:00:00.000Z' });
+      await inject('PATCH', `/api/v1/opportunities/${id}`, {
+        deadlineAt: '2027-01-15T00:00:00.000Z',
+      });
       const res = await inject('PATCH', `/api/v1/opportunities/${id}`, { deadlineAt: null });
       expect(res.statusCode).toBe(200);
       expect(res.json().data.deadlineAt).toBeNull();
@@ -191,7 +207,9 @@ describe('商机操作路由（集成）', () => {
     });
 
     it('商机不存在返回 404', async () => {
-      const res = await inject('POST', `/api/v1/opportunities/${UNKNOWN_ID}/status`, { to: 'following' });
+      const res = await inject('POST', `/api/v1/opportunities/${UNKNOWN_ID}/status`, {
+        to: 'following',
+      });
       expect(res.statusCode).toBe(404);
     });
   });
@@ -229,7 +247,9 @@ describe('商机操作路由（集成）', () => {
     });
 
     it('商机不存在返回 404', async () => {
-      const res = await inject('PUT', `/api/v1/opportunities/${UNKNOWN_ID}/execution`, { actualHours: 1 });
+      const res = await inject('PUT', `/api/v1/opportunities/${UNKNOWN_ID}/execution`, {
+        actualHours: 1,
+      });
       expect(res.statusCode).toBe(404);
     });
   });

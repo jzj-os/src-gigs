@@ -27,7 +27,6 @@ import { createCollectionHandler } from './collection';
 // server 侧的 202/422 路由行为在 apps/server 的 opportunity-url.int.test.ts 覆盖，
 // 这里从入队 payload 开始驱动同一条链路。
 
-
 const HIGH_CLASSIFICATION = JSON.stringify({
   category: 'development',
   confidence: 0.9,

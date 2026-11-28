@@ -17,7 +17,12 @@ export function SettingsPage(): React.JSX.Element {
 
   if (settings.isPending) return <SkeletonRows rows={6} />;
   if (settings.isError || settings.data === undefined) {
-    return <ErrorState message={settings.error?.message ?? '加载失败'} onRetry={() => void settings.refetch()} />;
+    return (
+      <ErrorState
+        message={settings.error?.message ?? '加载失败'}
+        onRetry={() => void settings.refetch()}
+      />
+    );
   }
 
   function handleSave(preference: Preference, policy: ScoringPolicy): void {

@@ -22,7 +22,9 @@ export function DashboardPage(): React.JSX.Element {
     );
   }
   if (dashboard.isError) {
-    return <ErrorState message={dashboard.error.message} onRetry={() => void dashboard.refetch()} />;
+    return (
+      <ErrorState message={dashboard.error.message} onRetry={() => void dashboard.refetch()} />
+    );
   }
   const data = dashboard.data;
   if (data === undefined) {

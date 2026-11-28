@@ -41,8 +41,7 @@ export function registerDashboardRoutes(
       counts: countsResult.counts,
       alerts: {
         workerDown: alerts.workerDown,
-        llmBudgetExceeded:
-          countsResult.llmCostTodayUsd >= countsResult.llmBudgetUsd,
+        llmBudgetExceeded: countsResult.llmCostTodayUsd >= countsResult.llmBudgetUsd,
         pausedSources: alerts.pausedSources,
         webhookNotConfigured: config.webhook.url === null,
       },

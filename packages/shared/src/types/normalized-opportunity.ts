@@ -27,8 +27,4 @@ export interface NormalizedOpportunity {
 // 03-domain.md §4 / §3.3：预筛排除与跨来源重复的原因。
 // 'duplicate' 不由 prefilter() 返回，在入库时标记。
 export type PrefilterReason =
-  | 'expired'
-  | 'excluded_keyword'
-  | 'budget_below_min'
-  | 'source_closed'
-  | 'duplicate';
+  'expired' | 'excluded_keyword' | 'budget_below_min' | 'source_closed' | 'duplicate';

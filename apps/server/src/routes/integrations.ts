@@ -8,7 +8,12 @@ import {
   listOpportunities,
   type DomainCtx,
 } from '@os/core';
-import { apiSuccess, DECISION_REASONS, IntegrationChangeStatusRequestSchema, IntegrationTopQuerySchema } from '@os/shared';
+import {
+  apiSuccess,
+  DECISION_REASONS,
+  IntegrationChangeStatusRequestSchema,
+  IntegrationTopQuerySchema,
+} from '@os/shared';
 
 import { API_PREFIX } from '../session';
 

@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AppError } from '@os/core';
 
-import {
-  CHALLENGE_KEYWORDS,
-  evaluateGuards,
-  hostOf,
-  type GuardInput,
-} from './guards';
+import { CHALLENGE_KEYWORDS, evaluateGuards, hostOf, type GuardInput } from './guards';
 
 const BASE: GuardInput = {
   httpStatus: 200,

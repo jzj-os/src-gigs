@@ -1,4 +1,9 @@
-import { EconomicsSchema, ScoreBreakdownSchema, type ScoreBreakdown, type Economics } from '@os/shared';
+import {
+  EconomicsSchema,
+  ScoreBreakdownSchema,
+  type ScoreBreakdown,
+  type Economics,
+} from '@os/shared';
 
 import { formatMoney, formatMoneyRange } from '../../../utils/format';
 import { recommendationLabel } from '../../../utils/labels';
@@ -22,7 +27,9 @@ export function ScorePanel({ latest }: { latest: LatestAnalysisDTO | null }): Re
       <div className="rounded-lg border border-neutral-200 bg-white p-4">
         <div className="flex items-baseline gap-3">
           <span className="text-4xl font-bold">{latest.score.totalScore}</span>
-          <span className={`rounded px-2 py-0.5 text-sm font-semibold ${recommendationClass(latest.score.recommendation)}`}>
+          <span
+            className={`rounded px-2 py-0.5 text-sm font-semibold ${recommendationClass(latest.score.recommendation)}`}
+          >
             {recommendationLabel(latest.score.recommendation)}
           </span>
         </div>

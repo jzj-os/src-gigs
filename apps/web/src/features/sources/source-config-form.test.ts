@@ -19,7 +19,10 @@ describe('configToFormValues', () => {
   });
 
   it('listUrls 用换行拼接', () => {
-    const values = configToFormValues({ ...SourceConfigSchema.parse({}), listUrls: ['https://a.com/1', 'https://b.com/2'] });
+    const values = configToFormValues({
+      ...SourceConfigSchema.parse({}),
+      listUrls: ['https://a.com/1', 'https://b.com/2'],
+    });
     expect(values.listUrlsText).toBe('https://a.com/1\nhttps://b.com/2');
   });
 });

@@ -21,7 +21,7 @@ const COOKIE_SECRET = 'c'.repeat(32);
 export async function cookieLogin(page: Page): Promise<void> {
   const expiry = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
   const signed = sign(expiry.toISOString(), COOKIE_SECRET);
-  await page.context().addCookies([
-    { name: SESSION_COOKIE_NAME, value: signed, domain: '127.0.0.1', path: '/' },
-  ]);
+  await page
+    .context()
+    .addCookies([{ name: SESSION_COOKIE_NAME, value: signed, domain: '127.0.0.1', path: '/' }]);
 }

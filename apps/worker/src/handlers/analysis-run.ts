@@ -1,4 +1,12 @@
-import type { AnalysisContext, Db, LoadedSkill, Opportunity, RunMeta, ScoutAgentService, SkillId } from '@os/core';
+import type {
+  AnalysisContext,
+  Db,
+  LoadedSkill,
+  Opportunity,
+  RunMeta,
+  ScoutAgentService,
+  SkillId,
+} from '@os/core';
 import type { AgentRun, Prisma } from '@os/core';
 import { AppError, buildUserPrompt, promptHash } from '@os/core';
 import type { NormalizedOpportunity, Preference } from '@os/shared';

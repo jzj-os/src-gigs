@@ -1,5 +1,11 @@
 // 08-web.md §1：空态说明下一步该做什么
-export function EmptyState({ hint, action }: { hint: string; action?: React.ReactNode }): React.JSX.Element {
+export function EmptyState({
+  hint,
+  action,
+}: {
+  hint: string;
+  action?: React.ReactNode;
+}): React.JSX.Element {
   return (
     <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-neutral-300 bg-white p-10 text-center">
       <p className="text-sm text-neutral-500">{hint}</p>

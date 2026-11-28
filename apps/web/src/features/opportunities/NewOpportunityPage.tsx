@@ -50,7 +50,9 @@ export function NewOpportunityPage(): React.JSX.Element {
             type="button"
             onClick={() => setTab(item.key)}
             className={`rounded-t px-3 py-1.5 text-sm ${
-              tab === item.key ? 'bg-white font-semibold text-blue-600' : 'bg-neutral-100 text-neutral-600'
+              tab === item.key
+                ? 'bg-white font-semibold text-blue-600'
+                : 'bg-neutral-100 text-neutral-600'
             }`}
           >
             {item.label}
@@ -73,7 +75,13 @@ export function NewOpportunityPage(): React.JSX.Element {
 
 type SubmitHandler = (body: Record<string, unknown>) => void;
 
-function UrlForm({ onSubmit, submitting }: { onSubmit: SubmitHandler; submitting: boolean }): React.JSX.Element {
+function UrlForm({
+  onSubmit,
+  submitting,
+}: {
+  onSubmit: SubmitHandler;
+  submitting: boolean;
+}): React.JSX.Element {
   const [url, setUrl] = useState('');
   return (
     <form
@@ -96,7 +104,13 @@ function UrlForm({ onSubmit, submitting }: { onSubmit: SubmitHandler; submitting
   );
 }
 
-function TextForm({ onSubmit, submitting }: { onSubmit: SubmitHandler; submitting: boolean }): React.JSX.Element {
+function TextForm({
+  onSubmit,
+  submitting,
+}: {
+  onSubmit: SubmitHandler;
+  submitting: boolean;
+}): React.JSX.Element {
   const [text, setText] = useState('');
   return (
     <form
@@ -119,7 +133,13 @@ function TextForm({ onSubmit, submitting }: { onSubmit: SubmitHandler; submittin
   );
 }
 
-function FieldsForm({ onSubmit, submitting }: { onSubmit: SubmitHandler; submitting: boolean }): React.JSX.Element {
+function FieldsForm({
+  onSubmit,
+  submitting,
+}: {
+  onSubmit: SubmitHandler;
+  submitting: boolean;
+}): React.JSX.Element {
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -139,25 +159,80 @@ function FieldsForm({ onSubmit, submitting }: { onSubmit: SubmitHandler; submitt
           kind: 'fields',
           title: form.title,
           description: form.description,
-          budgetMinCents: form.budgetMin === '' ? undefined : Math.round(Number(form.budgetMin) * 100),
-          budgetMaxCents: form.budgetMax === '' ? undefined : Math.round(Number(form.budgetMax) * 100),
+          budgetMinCents:
+            form.budgetMin === '' ? undefined : Math.round(Number(form.budgetMin) * 100),
+          budgetMaxCents:
+            form.budgetMax === '' ? undefined : Math.round(Number(form.budgetMax) * 100),
           durationDays: form.durationDays === '' ? undefined : Number(form.durationDays),
           deadlineAt: form.deadlineAt === '' ? undefined : new Date(form.deadlineAt).toISOString(),
-          tags: form.tags === '' ? undefined : form.tags.split(',').map((tag) => tag.trim()).filter((tag) => tag !== ''),
+          tags:
+            form.tags === ''
+              ? undefined
+              : form.tags
+                  .split(',')
+                  .map((tag) => tag.trim())
+                  .filter((tag) => tag !== ''),
           sourceUrl: form.sourceUrl === '' ? undefined : form.sourceUrl,
         });
       }}
       className="space-y-2 rounded-lg border border-neutral-200 bg-white p-4"
     >
-      <input value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="标题" required className="input-base" />
-      <textarea value={form.description} onChange={(e) => set({ description: e.target.value })} rows={8} placeholder="需求描述" required className="input-base" />
+      <input
+        value={form.title}
+        onChange={(e) => set({ title: e.target.value })}
+        placeholder="标题"
+        required
+        className="input-base"
+      />
+      <textarea
+        value={form.description}
+        onChange={(e) => set({ description: e.target.value })}
+        rows={8}
+        placeholder="需求描述"
+        required
+        className="input-base"
+      />
       <div className="grid grid-cols-2 gap-2">
-        <input type="number" value={form.budgetMin} onChange={(e) => set({ budgetMin: e.target.value })} placeholder="预算下限（元）" className="input-base" />
-        <input type="number" value={form.budgetMax} onChange={(e) => set({ budgetMax: e.target.value })} placeholder="预算上限（元）" className="input-base" />
-        <input type="number" value={form.durationDays} onChange={(e) => set({ durationDays: e.target.value })} placeholder="工期（天）" className="input-base" />
-        <input type="datetime-local" value={form.deadlineAt} onChange={(e) => set({ deadlineAt: e.target.value })} className="input-base" />
-        <input value={form.tags} onChange={(e) => set({ tags: e.target.value })} placeholder="标签（逗号分隔）" className="input-base" />
-        <input type="url" value={form.sourceUrl} onChange={(e) => set({ sourceUrl: e.target.value })} placeholder="原帖链接（可选）" className="input-base" />
+        <input
+          type="number"
+          value={form.budgetMin}
+          onChange={(e) => set({ budgetMin: e.target.value })}
+          placeholder="预算下限（元）"
+          className="input-base"
+        />
+        <input
+          type="number"
+          value={form.budgetMax}
+          onChange={(e) => set({ budgetMax: e.target.value })}
+          placeholder="预算上限（元）"
+          className="input-base"
+        />
+        <input
+          type="number"
+          value={form.durationDays}
+          onChange={(e) => set({ durationDays: e.target.value })}
+          placeholder="工期（天）"
+          className="input-base"
+        />
+        <input
+          type="datetime-local"
+          value={form.deadlineAt}
+          onChange={(e) => set({ deadlineAt: e.target.value })}
+          className="input-base"
+        />
+        <input
+          value={form.tags}
+          onChange={(e) => set({ tags: e.target.value })}
+          placeholder="标签（逗号分隔）"
+          className="input-base"
+        />
+        <input
+          type="url"
+          value={form.sourceUrl}
+          onChange={(e) => set({ sourceUrl: e.target.value })}
+          placeholder="原帖链接（可选）"
+          className="input-base"
+        />
       </div>
       <SubmitButton submitting={submitting} />
     </form>

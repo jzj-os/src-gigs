@@ -10,14 +10,7 @@ export type Recommendation = z.infer<typeof RecommendationSchema>;
 // 04-scoring.md §4.1：LLM 维度的统一结构
 export const DimensionJudgementSchema = z.object({
   level: z
-    .union([
-      z.literal(0),
-      z.literal(1),
-      z.literal(2),
-      z.literal(3),
-      z.literal(4),
-      z.literal(5),
-    ])
+    .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
     .nullable(), // null = 信息不足无法判断
   confidence: z.number().min(0).max(1),
   evidence: z.array(z.string()).min(1).max(5), // 1-5 条，引用需求原文或说明推理

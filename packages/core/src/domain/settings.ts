@@ -1,6 +1,11 @@
 // 偏好/策略读取：db.setting.findUnique({ where: { id: 'default' } })，
 // JSON 用 shared 的 PreferenceSchema / ScoringPolicySchema 解析。
-import { PreferenceSchema, ScoringPolicySchema, type Preference, type ScoringPolicy } from '@os/shared';
+import {
+  PreferenceSchema,
+  ScoringPolicySchema,
+  type Preference,
+  type ScoringPolicy,
+} from '@os/shared';
 
 import { AppError } from '../errors';
 import type { Db } from '../db/client';

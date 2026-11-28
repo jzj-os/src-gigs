@@ -57,27 +57,31 @@ describe('worker 骨架（集成）', () => {
     );
   });
 
-  it('analysis handler 收到 job 重试信息（retryCount/retryLimit）', { timeout: 10_000 }, async () => {
-    const jobs: Array<{ payload: AnalysisPayload; retryCount: number; retryLimit: number }> = [];
-    const handlers: WorkerHandlers = {
-      ...noop,
-      analysis: async (payload, job) => {
-        jobs.push({ payload, retryCount: job.retryCount, retryLimit: job.retryLimit });
-      },
-    };
-    await registerHandlers(boss, handlers);
+  it(
+    'analysis handler 收到 job 重试信息（retryCount/retryLimit）',
+    { timeout: 10_000 },
+    async () => {
+      const jobs: Array<{ payload: AnalysisPayload; retryCount: number; retryLimit: number }> = [];
+      const handlers: WorkerHandlers = {
+        ...noop,
+        analysis: async (payload, job) => {
+          jobs.push({ payload, retryCount: job.retryCount, retryLimit: job.retryLimit });
+        },
+      };
+      await registerHandlers(boss, handlers);
 
-    await enqueue(boss, 'analysis', { opportunityId: '00000000-0000-4000-8000-000000000001' });
-    await vi.waitFor(
-      () => {
-        expect(jobs).toHaveLength(1);
-      },
-      { timeout: 8000, interval: 200 },
-    );
-    expect(jobs[0]?.payload.opportunityId).toBe('00000000-0000-4000-8000-000000000001');
-    expect(jobs[0]?.retryCount).toBe(0);
-    expect(jobs[0]?.retryLimit).toBe(3);
-  });
+      await enqueue(boss, 'analysis', { opportunityId: '00000000-0000-4000-8000-000000000001' });
+      await vi.waitFor(
+        () => {
+          expect(jobs).toHaveLength(1);
+        },
+        { timeout: 8000, interval: 200 },
+      );
+      expect(jobs[0]?.payload.opportunityId).toBe('00000000-0000-4000-8000-000000000001');
+      expect(jobs[0]?.retryCount).toBe(0);
+      expect(jobs[0]?.retryLimit).toBe(3);
+    },
+  );
 
   it('心跳写入 worker_heartbeats，重复写入更新 beat_at 且保留 started_at', async () => {
     const startedAt = new Date('2026-01-01T00:00:00Z');

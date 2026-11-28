@@ -2,13 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { FastifyInstance } from 'fastify';
 import { PreferenceSchema, ScoringPolicySchema } from '@os/shared';
-import {
-  clearQueue,
-  createDb,
-  seedSettings,
-  TEST_DATABASE_URL,
-  type Db,
-} from '@os/core/testing';
+import { clearQueue, createDb, seedSettings, TEST_DATABASE_URL, type Db } from '@os/core/testing';
 
 import { buildApp } from './app';
 import { CSRF_HEADERS, makeTestConfig, sessionCookie } from './int-helpers';

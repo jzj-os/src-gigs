@@ -38,7 +38,13 @@ describe('集成接口（集成）', () => {
         data: {
           code: 'manual',
           name: '手动录入',
-          config: { listUrls: [], maxItemsPerRun: 20, maxPagesPerRun: 30, minIntervalMs: 3000, scheduleCron: '' },
+          config: {
+            listUrls: [],
+            maxItemsPerRun: 20,
+            maxPagesPerRun: 30,
+            minIntervalMs: 3000,
+            scheduleCron: '',
+          },
         },
       })
     ).id;
@@ -68,14 +74,42 @@ describe('集成接口（集成）', () => {
   it('top：默认 limit 5，仅活跃状态，priority 排序', async () => {
     const app = await buildApp(deps);
     // priority：strong_yes > yes > maybe > 未分析 > no，同档按 latest_score DESC
-    const accepted = await seedOpportunity({ status: 'accepted', latestScore: 99, latestRecommendation: 'strong_yes' });
-    const strongYes = await seedOpportunity({ status: 'new', latestScore: 90, latestRecommendation: 'strong_yes' });
-    const yes80 = await seedOpportunity({ status: 'following', latestScore: 80, latestRecommendation: 'yes' });
-    const no10 = await seedOpportunity({ status: 'new', latestScore: 10, latestRecommendation: 'no' });
-    const maybe50 = await seedOpportunity({ status: 'watching', latestScore: 50, latestRecommendation: 'maybe' });
+    const accepted = await seedOpportunity({
+      status: 'accepted',
+      latestScore: 99,
+      latestRecommendation: 'strong_yes',
+    });
+    const strongYes = await seedOpportunity({
+      status: 'new',
+      latestScore: 90,
+      latestRecommendation: 'strong_yes',
+    });
+    const yes80 = await seedOpportunity({
+      status: 'following',
+      latestScore: 80,
+      latestRecommendation: 'yes',
+    });
+    const no10 = await seedOpportunity({
+      status: 'new',
+      latestScore: 10,
+      latestRecommendation: 'no',
+    });
+    const maybe50 = await seedOpportunity({
+      status: 'watching',
+      latestScore: 50,
+      latestRecommendation: 'maybe',
+    });
     await seedOpportunity({ status: 'new' });
-    const yes70 = await seedOpportunity({ status: 'new', latestRecommendation: 'yes', latestScore: 70 });
-    const yes75 = await seedOpportunity({ status: 'new', latestRecommendation: 'yes', latestScore: 75 });
+    const yes70 = await seedOpportunity({
+      status: 'new',
+      latestRecommendation: 'yes',
+      latestScore: 70,
+    });
+    const yes75 = await seedOpportunity({
+      status: 'new',
+      latestRecommendation: 'yes',
+      latestScore: 75,
+    });
 
     const res = await app.inject({
       method: 'GET',
@@ -128,7 +162,11 @@ describe('集成接口（集成）', () => {
 
   it('摘要视图：返回摘要字段且不含完整描述', async () => {
     const app = await buildApp(deps);
-    const id = await seedOpportunity({ status: 'new', latestScore: 88, latestRecommendation: 'strong_yes' });
+    const id = await seedOpportunity({
+      status: 'new',
+      latestScore: 88,
+      latestRecommendation: 'strong_yes',
+    });
     const analysis = await db.analysis.create({
       data: {
         opportunityId: id,

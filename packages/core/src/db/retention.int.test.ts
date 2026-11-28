@@ -22,7 +22,10 @@ describe('applyDataRetention（集成）', () => {
     await harness.close();
   });
 
-  async function seedOpportunity(status: 'rejected' | 'expired' | 'new', ageDays: number): Promise<string> {
+  async function seedOpportunity(
+    status: 'rejected' | 'expired' | 'new',
+    ageDays: number,
+  ): Promise<string> {
     const row = await harness.db.opportunity.create({
       data: {
         ...makeOpportunityInput(sourceId),

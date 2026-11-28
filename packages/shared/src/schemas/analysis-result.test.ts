@@ -41,7 +41,9 @@ describe('ProjectAnalysisResultSchema', () => {
   });
 
   it('拒绝超出 0-1 的 aiCoverage', () => {
-    expect(() => ProjectAnalysisResultSchema.parse({ ...validProjectInput(), aiCoverage: 1.5 })).toThrow();
+    expect(() =>
+      ProjectAnalysisResultSchema.parse({ ...validProjectInput(), aiCoverage: 1.5 }),
+    ).toThrow();
   });
 
   it('estimatedEffort 各字段不允许负数', () => {

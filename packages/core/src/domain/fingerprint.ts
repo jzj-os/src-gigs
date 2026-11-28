@@ -3,7 +3,10 @@ import { createHash } from 'node:crypto';
 
 export function fingerprint(title: string, description: string): string {
   const norm = (s: string): string =>
-    s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+    s
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[\s\p{P}\p{S}]+/gu, '');
   return sha256(`${norm(title)}|${norm(description).slice(0, 300)}`);
 }
 

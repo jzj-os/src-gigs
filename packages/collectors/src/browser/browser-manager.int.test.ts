@@ -82,5 +82,4 @@ describe('BrowserManager（集成）', () => {
   function createManager() {
     return createBrowserManager({ profileDir });
   }
-
 });

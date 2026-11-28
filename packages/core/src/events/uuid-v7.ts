@@ -12,11 +12,5 @@ export function uuidv7(now: Date = new Date()): string {
   const variant = ((variantNibble & 0x3) | 0x8).toString(16);
   const versioned = `7${raw.slice(13, 16)}`;
   const varianted = `${variant}${raw.slice(17, 20)}`;
-  return [
-    raw.slice(0, 8),
-    raw.slice(8, 12),
-    versioned,
-    varianted,
-    raw.slice(20, 32),
-  ].join('-');
+  return [raw.slice(0, 8), raw.slice(8, 12), versioned, varianted, raw.slice(20, 32)].join('-');
 }

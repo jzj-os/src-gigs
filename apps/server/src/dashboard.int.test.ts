@@ -142,7 +142,9 @@ describe('GET /api/v1/dashboard（集成）', () => {
     const tightApp = await buildApp({ db, config: tightConfig, boss: null });
     try {
       const tightRes = await tightApp.inject({
-        method: 'GET', url: '/api/v1/dashboard', cookies: sessionCookie(tightConfig),
+        method: 'GET',
+        url: '/api/v1/dashboard',
+        cookies: sessionCookie(tightConfig),
       });
       expect(tightRes.json().data.alerts.llmBudgetExceeded).toBe(true);
     } finally {
@@ -170,7 +172,9 @@ describe('GET /api/v1/dashboard（集成）', () => {
     const hookApp = await buildApp({ db, config: hookConfig, boss: null });
     try {
       const hookRes = await hookApp.inject({
-        method: 'GET', url: '/api/v1/dashboard', cookies: sessionCookie(hookConfig),
+        method: 'GET',
+        url: '/api/v1/dashboard',
+        cookies: sessionCookie(hookConfig),
       });
       expect(hookRes.json().data.alerts.webhookNotConfigured).toBe(false);
     } finally {

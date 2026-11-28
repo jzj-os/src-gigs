@@ -7,6 +7,7 @@ const BADGE_BY_BAND = [
 ] as const;
 
 export function scoreBadgeClass(score: number): string {
-  const band = BADGE_BY_BAND.find((band) => score >= band.min) ?? BADGE_BY_BAND[BADGE_BY_BAND.length - 1];
+  const band =
+    BADGE_BY_BAND.find((band) => score >= band.min) ?? BADGE_BY_BAND[BADGE_BY_BAND.length - 1];
   return band === undefined ? 'bg-neutral-100 text-neutral-600' : band.className;
 }

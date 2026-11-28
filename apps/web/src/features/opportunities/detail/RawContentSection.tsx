@@ -17,7 +17,9 @@ export function RawContentSection({
   const visible = collapsed && !expanded ? lines.slice(0, COLLAPSED_LINES).join('\n') : content;
   return (
     <div>
-      <pre className="whitespace-pre-wrap break-words font-sans text-sm text-neutral-800">{visible}</pre>
+      <pre className="whitespace-pre-wrap break-words font-sans text-sm text-neutral-800">
+        {visible}
+      </pre>
       {collapsed && (
         <button
           type="button"

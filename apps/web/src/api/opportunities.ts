@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-  AnalysisStatus,
-  Category,
-  OpportunityStatus,
-  Recommendation,
-} from '@os/shared';
+import type { AnalysisStatus, Category, OpportunityStatus, Recommendation } from '@os/shared';
 
 import { api, apiWithMeta } from './client';
 
@@ -102,8 +97,6 @@ export function useChangeStatus() {
     },
   });
 }
-
-
 
 export interface AnalysisSummaryDTO {
   readonly id: string;

@@ -46,14 +46,7 @@ export type OpportunitySeedFields = Partial<{
   title: string;
   description: string;
   category: 'development' | 'automation' | 'other' | 'unknown';
-  status:
-    | 'new'
-    | 'following'
-    | 'watching'
-    | 'accepted'
-    | 'rejected'
-    | 'expired'
-    | 'completed';
+  status: 'new' | 'following' | 'watching' | 'accepted' | 'rejected' | 'expired' | 'completed';
   analysisStatus: 'none' | 'queued' | 'running' | 'done' | 'failed' | 'needs_review' | 'skipped';
   budgetMinCents: number | null;
   budgetMaxCents: number | null;

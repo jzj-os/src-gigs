@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { PreferenceSchema, ScoringPolicySchema } from '@os/shared';
 
-import { formValuesToPreference, formValuesToPolicy, preferenceToFormValues, policyToFormValues } from './settings-form';
+import {
+  formValuesToPreference,
+  formValuesToPolicy,
+  preferenceToFormValues,
+  policyToFormValues,
+} from './settings-form';
 
 // 08-web.md §3.7：设置页——偏好与评分策略的表单字符串 ↔ schema 值互转
 

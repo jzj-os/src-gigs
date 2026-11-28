@@ -30,14 +30,24 @@ export function AnalysesTab(): React.JSX.Element {
 
   return (
     <div className="space-y-2">
-      <StatusFilter value={status} options={STATUS_OPTIONS} onChange={(v) => { setStatus(v); setPage(1); }} />
+      <StatusFilter
+        value={status}
+        options={STATUS_OPTIONS}
+        onChange={(v) => {
+          setStatus(v);
+          setPage(1);
+        }}
+      />
       <DataTable
         columns={[
           {
             key: 'opportunity',
             header: '商机',
             render: (a) => (
-              <Link to={`/opportunities/${a.opportunityId}`} className="text-blue-700 hover:underline">
+              <Link
+                to={`/opportunities/${a.opportunityId}`}
+                className="text-blue-700 hover:underline"
+              >
                 {a.opportunityTitle}
               </Link>
             ),
@@ -55,7 +65,7 @@ export function AnalysesTab(): React.JSX.Element {
             key: 'error',
             header: '错误',
             className: 'max-w-40 truncate',
-            render: (a) => (a.errorMessage ?? a.errorCode ?? '—'),
+            render: (a) => a.errorMessage ?? a.errorCode ?? '—',
           },
           { key: 'created', header: '时间', render: (a) => formatAbsoluteTime(a.createdAt) },
         ]}

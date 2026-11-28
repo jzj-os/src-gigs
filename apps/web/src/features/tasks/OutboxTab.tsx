@@ -41,7 +41,14 @@ export function OutboxTab(): React.JSX.Element {
 
   return (
     <div className="space-y-2">
-      <StatusFilter value={status} options={STATUS_OPTIONS} onChange={(v) => { setStatus(v); setPage(1); }} />
+      <StatusFilter
+        value={status}
+        options={STATUS_OPTIONS}
+        onChange={(v) => {
+          setStatus(v);
+          setPage(1);
+        }}
+      />
       {retryError !== null && <p className="text-sm text-red-600">{retryError}</p>}
       <DataTable
         columns={[
@@ -51,7 +58,10 @@ export function OutboxTab(): React.JSX.Element {
             header: '关联商机',
             render: (e) =>
               e.opportunityId !== null && e.opportunityTitle !== null ? (
-                <Link to={`/opportunities/${e.opportunityId}`} className="text-blue-700 hover:underline">
+                <Link
+                  to={`/opportunities/${e.opportunityId}`}
+                  className="text-blue-700 hover:underline"
+                >
                   {e.opportunityTitle}
                 </Link>
               ) : (
@@ -69,7 +79,7 @@ export function OutboxTab(): React.JSX.Element {
             key: 'error',
             header: '错误',
             className: 'max-w-40 truncate',
-            render: (e) => (e.lastError ?? '—'),
+            render: (e) => e.lastError ?? '—',
           },
           {
             key: 'actions',

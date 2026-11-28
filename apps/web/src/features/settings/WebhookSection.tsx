@@ -32,7 +32,11 @@ export function WebhookSection(): React.JSX.Element {
     <div className="space-y-3 rounded-lg border border-neutral-200 bg-white p-4">
       <h2 className="text-base font-semibold">Webhook 通知</h2>
       <p className="text-sm text-neutral-600">
-        {configured === null ? '加载中…' : configured ? '已配置（URL 在环境变量 WEBHOOK_URL 中设置）' : '未配置。在环境变量 WEBHOOK_URL 中设置后重启生效。'}
+        {configured === null
+          ? '加载中…'
+          : configured
+            ? '已配置（URL 在环境变量 WEBHOOK_URL 中设置）'
+            : '未配置。在环境变量 WEBHOOK_URL 中设置后重启生效。'}
       </p>
       <div className="space-y-1">
         <h3 className="text-sm font-medium text-neutral-600">订阅的事件类型</h3>

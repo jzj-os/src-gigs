@@ -29,7 +29,10 @@ export function DataTable<T>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="border-b border-neutral-100 last:border-b-0 hover:bg-neutral-50">
+            <tr
+              key={rowKey(row)}
+              className="border-b border-neutral-100 last:border-b-0 hover:bg-neutral-50"
+            >
               {columns.map((column) => (
                 <td key={column.key} className={`px-3 py-2 align-top ${column.className ?? ''}`}>
                   {column.render(row)}

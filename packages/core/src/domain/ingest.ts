@@ -113,14 +113,16 @@ async function updateExisting(
     where: { id: existing.id },
     data: { ...update, contentHash: nextHash, lastSeenAt: now },
   });
-  return { created: 0, updated: updatedAnything ? 1 : 0, skipped: updatedAnything ? 0 : 1, queuedId: null };
+  return {
+    created: 0,
+    updated: updatedAnything ? 1 : 0,
+    skipped: updatedAnything ? 0 : 1,
+    queuedId: null,
+  };
 }
 
 // 构造可变字段更新：只包含值实际变化且不在 userEditedFields 中的字段。
-function buildMutableUpdate(
-  existing: Opportunity,
-  item: NormalizedOpportunity,
-): MutableUpdate {
+function buildMutableUpdate(existing: Opportunity, item: NormalizedOpportunity): MutableUpdate {
   const editable = new Set(existing.userEditedFields);
   const update: {
     title?: string;
@@ -133,12 +135,21 @@ function buildMutableUpdate(
     tags?: string[];
   } = {};
   if (!editable.has('title') && existing.title !== item.title) update.title = item.title;
-  if (!editable.has('description') && existing.description !== item.description) update.description = item.description;
-  if (!editable.has('detailText') && existing.detailText !== item.detailText) update.detailText = item.detailText;
-  if (!editable.has('budgetMinCents') && existing.budgetMinCents !== item.budgetMinCents) update.budgetMinCents = item.budgetMinCents;
-  if (!editable.has('budgetMaxCents') && existing.budgetMaxCents !== item.budgetMaxCents) update.budgetMaxCents = item.budgetMaxCents;
-  if (!editable.has('budgetText') && existing.budgetText !== item.budgetText) update.budgetText = item.budgetText;
-  if (!editable.has('deadlineAt') && (existing.deadlineAt?.getTime() ?? null) !== (item.deadlineAt?.getTime() ?? null)) update.deadlineAt = item.deadlineAt;
+  if (!editable.has('description') && existing.description !== item.description)
+    update.description = item.description;
+  if (!editable.has('detailText') && existing.detailText !== item.detailText)
+    update.detailText = item.detailText;
+  if (!editable.has('budgetMinCents') && existing.budgetMinCents !== item.budgetMinCents)
+    update.budgetMinCents = item.budgetMinCents;
+  if (!editable.has('budgetMaxCents') && existing.budgetMaxCents !== item.budgetMaxCents)
+    update.budgetMaxCents = item.budgetMaxCents;
+  if (!editable.has('budgetText') && existing.budgetText !== item.budgetText)
+    update.budgetText = item.budgetText;
+  if (
+    !editable.has('deadlineAt') &&
+    (existing.deadlineAt?.getTime() ?? null) !== (item.deadlineAt?.getTime() ?? null)
+  )
+    update.deadlineAt = item.deadlineAt;
   if (!editable.has('tags') && differing(existing.tags, item.tags)) update.tags = item.tags;
   return update;
 }
@@ -166,10 +177,10 @@ async function createNew(
     duplicate !== null ? 'duplicate' : prefilter(item, preference, now).excludedReason;
   const analysisStatus =
     excludedReason !== null
-      ? 'skipped' as const
+      ? ('skipped' as const)
       : preference.autoAnalyze
-        ? 'queued' as const
-        : 'none' as const;
+        ? ('queued' as const)
+        : ('none' as const);
 
   const created = await tx.opportunity.create({
     data: {
@@ -211,5 +222,3 @@ async function createNew(
 }
 
 type Outcome = { created: number; updated: number; skipped: number; queuedId: string | null };
-
-

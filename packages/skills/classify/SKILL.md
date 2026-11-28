@@ -6,6 +6,7 @@ version: 1.0.0
 # Classify
 
 ## 任务
+
 阅读 `<opportunity>` 标签内的需求，判断它属于哪一类：
 
 - development：需要交付软件代码或系统（网站、小程序、后台、API、Agent、脚本工具等），交付物是"程序"。
@@ -14,11 +15,13 @@ version: 1.0.0
 - 同时符合两类时，按"客户最终要的交付物"判断。
 
 ## 输出结构
+
 - category：development / automation / other 三选一。
 - confidence：0–1，判断把握。说明不足时给低置信度。
 - reason：≤300 字，引用需求原文说明判断依据。
 
 ## 输出示例
+
 ```json
 {
   "category": "development",

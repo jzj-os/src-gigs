@@ -11,10 +11,7 @@ export interface AnalysisDisplay {
   readonly aiCoverageNote: string;
 }
 
-export function buildAnalysisDisplay(
-  result: unknown,
-  category: string,
-): AnalysisDisplay | null {
+export function buildAnalysisDisplay(result: unknown, category: string): AnalysisDisplay | null {
   if (category === 'development') {
     const parsed = ProjectAnalysisSchema.safeParse(result);
     if (!parsed.success) return null;

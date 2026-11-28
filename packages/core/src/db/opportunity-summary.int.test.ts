@@ -190,6 +190,8 @@ describe('getOpportunitySummary（集成）', () => {
   });
 
   it('不存在时返回 null', async () => {
-    expect(await getOpportunitySummary(harness.db, '00000000-0000-4000-8000-0000000000ff')).toBeNull();
+    expect(
+      await getOpportunitySummary(harness.db, '00000000-0000-4000-8000-0000000000ff'),
+    ).toBeNull();
   });
 });

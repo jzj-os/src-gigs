@@ -60,7 +60,9 @@ function DimensionRow({ dimension }: { dimension: ScoreDimension }): React.JSX.E
   const [expanded, setExpanded] = useState(false);
   const unknownClass = dimension.unknown ? 'text-neutral-400' : '';
   return (
-    <li className={`rounded border border-neutral-100 p-2 ${dimension.unknown ? 'bg-neutral-50' : ''}`}>
+    <li
+      className={`rounded border border-neutral-100 p-2 ${dimension.unknown ? 'bg-neutral-50' : ''}`}
+    >
       <div className="flex items-center gap-2 text-xs">
         <span className={`font-medium ${unknownClass}`}>{dimension.label}</span>
         <span className="text-neutral-400">权重 {(dimension.weight * 100).toFixed(0)}%</span>
@@ -68,8 +70,8 @@ function DimensionRow({ dimension }: { dimension: ScoreDimension }): React.JSX.E
           <span className="rounded bg-neutral-200 px-1 text-neutral-500">信息不足，按保守分计</span>
         )}
         <span className="ml-auto text-neutral-500">
-          {dimension.source === 'llm' ? 'AI 判断' : '计算'}
-          · 置信度 {(dimension.confidence * 100).toFixed(0)}%
+          {dimension.source === 'llm' ? 'AI 判断' : '计算'}· 置信度{' '}
+          {(dimension.confidence * 100).toFixed(0)}%
         </span>
         <span className="w-8 text-right font-semibold">{dimension.score}</span>
       </div>

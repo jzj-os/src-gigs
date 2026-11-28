@@ -53,7 +53,9 @@ async function assertDeliveryClosed(tx: TxClient, opportunityId: string): Promis
   const execution = await tx.executionRecord.findUnique({ where: { opportunityId } });
   if (
     execution === null ||
-    !CLOSED_DELIVERY_STATUSES.includes(execution.deliveryStatus as (typeof CLOSED_DELIVERY_STATUSES)[number])
+    !CLOSED_DELIVERY_STATUSES.includes(
+      execution.deliveryStatus as (typeof CLOSED_DELIVERY_STATUSES)[number],
+    )
   ) {
     throw new AppError(
       'INVALID_TRANSITION',

@@ -260,7 +260,9 @@ describe('GET /api/v1/opportunities（集成）', () => {
 
   it('recommendation 多选过滤（重复同名参数）', async () => {
     const { body } = await list('?recommendation=strong_yes&recommendation=yes');
-    const recs = body.data.map((o: { latestRecommendation: string | null }) => o.latestRecommendation);
+    const recs = body.data.map(
+      (o: { latestRecommendation: string | null }) => o.latestRecommendation,
+    );
     expect([...recs].sort()).toEqual(['strong_yes', 'yes']);
   });
 

@@ -10,9 +10,7 @@ export function GlobalAlertBar(): React.JSX.Element | null {
 
   const items: React.ReactNode[] = [];
   if (alerts.workerDown) {
-    items.push(
-      <span key="worker">Worker 未运行，采集和分析任务不会执行</span>,
-    );
+    items.push(<span key="worker">Worker 未运行，采集和分析任务不会执行</span>);
   }
   if (alerts.llmBudgetExceeded) {
     items.push(<span key="budget">LLM 今日预算已用完，分析任务将失败</span>);
@@ -22,7 +20,9 @@ export function GlobalAlertBar(): React.JSX.Element | null {
       <span key={`paused-${source.code}`}>
         来源已暂停：
         {source.name}（{source.pausedReason}）
-        <Link to="/sources" className="ml-1 underline">去来源管理</Link>
+        <Link to="/sources" className="ml-1 underline">
+          去来源管理
+        </Link>
       </span>,
     );
   }

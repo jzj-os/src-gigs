@@ -5,10 +5,7 @@ const DAY_MS = 24 * HOUR_MS;
 const ABSOLUTE_AFTER_DAYS = 30;
 const DASH = '—';
 
-export function formatRelativeTime(
-  date: Date | string | null,
-  now: Date = new Date(),
-): string {
+export function formatRelativeTime(date: Date | string | null, now: Date = new Date()): string {
   if (date === null) return DASH;
   const time = new Date(date).getTime();
   const diff = now.getTime() - time;

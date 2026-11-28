@@ -80,7 +80,10 @@ function recommendedPriceCents(economics: unknown): number | null {
   return typeof recommended === 'number' ? recommended : null;
 }
 
-export async function getOpportunitySummary(db: Db, id: string): Promise<OpportunitySummary | null> {
+export async function getOpportunitySummary(
+  db: Db,
+  id: string,
+): Promise<OpportunitySummary | null> {
   const opportunity = await db.opportunity.findUnique({
     where: { id },
     select: {
@@ -100,10 +103,13 @@ export async function getOpportunitySummary(db: Db, id: string): Promise<Opportu
   });
   if (opportunity === null) return null;
 
-  const score = opportunity.latestScoreId === null ? null : await db.score.findUnique({
-    where: { id: opportunity.latestScoreId },
-    select: { analysis: { select: { result: true } }, economics: true },
-  });
+  const score =
+    opportunity.latestScoreId === null
+      ? null
+      : await db.score.findUnique({
+          where: { id: opportunity.latestScoreId },
+          select: { analysis: { select: { result: true } }, economics: true },
+        });
   const detail = summaryFromResult(score?.analysis.result);
 
   return {

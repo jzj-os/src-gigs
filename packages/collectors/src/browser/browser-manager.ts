@@ -94,7 +94,12 @@ export function createBrowserManager(options: BrowserManagerOptions): BrowserMan
       locks.set(sourceCode, true);
       let context: OpenContext | null = null;
       try {
-        context = await openContext(dirFor(options.profileDir, sourceCode), opts, sourceCode, clock);
+        context = await openContext(
+          dirFor(options.profileDir, sourceCode),
+          opts,
+          sourceCode,
+          clock,
+        );
         return await fn(context.safe);
       } finally {
         locks.delete(sourceCode);

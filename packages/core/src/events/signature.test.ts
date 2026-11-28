@@ -79,8 +79,17 @@ describe('verify', () => {
     ['缺少时间戳头', { 'x-orderscout-signature': 'v1=00' }],
     ['缺少签名头', { 'x-orderscout-timestamp': String(NOW_SECONDS) }],
     ['时间戳不是数字', { 'x-orderscout-timestamp': 'abc', 'x-orderscout-signature': 'v1=00' }],
-    ['签名不是 v1= 前缀', { 'x-orderscout-timestamp': String(NOW_SECONDS), 'x-orderscout-signature': 'xx=00' }],
-    ['签名不是十六进制', { 'x-orderscout-timestamp': String(NOW_SECONDS), 'x-orderscout-signature': `v1=${'z'.repeat(64)}` }],
+    [
+      '签名不是 v1= 前缀',
+      { 'x-orderscout-timestamp': String(NOW_SECONDS), 'x-orderscout-signature': 'xx=00' },
+    ],
+    [
+      '签名不是十六进制',
+      {
+        'x-orderscout-timestamp': String(NOW_SECONDS),
+        'x-orderscout-signature': `v1=${'z'.repeat(64)}`,
+      },
+    ],
   ])('%p 时验签失败且不抛异常', (_label, badHeaders) => {
     expect(verify(SECRET, badHeaders, BODY, NOW)).toBe(false);
   });

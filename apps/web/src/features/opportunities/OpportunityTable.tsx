@@ -15,7 +15,6 @@ export interface TableActions {
   analyzePendingId: string | null;
 }
 
-
 export function OpportunityTable({
   items,
   actions,
@@ -59,7 +58,11 @@ export function OpportunityTable({
       key: 'budget',
       header: '预算',
       render: (item) => (
-        <BudgetText minCents={item.budgetMinCents} maxCents={item.budgetMaxCents} budgetText={item.budgetText} />
+        <BudgetText
+          minCents={item.budgetMinCents}
+          maxCents={item.budgetMaxCents}
+          budgetText={item.budgetText}
+        />
       ),
     },
     {
@@ -70,7 +73,7 @@ export function OpportunityTable({
     {
       key: 'deadline',
       header: '截止时间',
-      render: (item) => <RelativeTime date={item.deadlineAt} />
+      render: (item) => <RelativeTime date={item.deadlineAt} />,
     },
     {
       key: 'status',

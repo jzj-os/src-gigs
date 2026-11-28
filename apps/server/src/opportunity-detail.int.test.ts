@@ -1,12 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { FastifyInstance } from 'fastify';
-import {
-  createManualOpportunity,
-  changeStatus,
-  upsertExecution,
-  type DomainCtx,
-} from '@os/core';
+import { createManualOpportunity, changeStatus, upsertExecution, type DomainCtx } from '@os/core';
 import { createDb, seedSettings, seedSource, TEST_DATABASE_URL, type Db } from '@os/core/testing';
 
 import { buildApp } from './app';
@@ -120,17 +115,13 @@ describe('GET /api/v1/opportunities/:id（集成）', () => {
     // 接单（写 decision，accept 时间晚于评分）→ 执行记录
     acceptTime = new Date();
     await changeStatus({ ...ctx, now: () => acceptTime }, oppId, 'accepted');
-    await upsertExecution(
-      { ...ctx, now: () => new Date(acceptTime.getTime() + 1000) },
-      oppId,
-      {
-        contractCents: 1000000,
-        platformFeeCents: 100000,
-        toolCostCents: 10000,
-        otherCostCents: 0,
-        actualHours: 5,
-      },
-    );
+    await upsertExecution({ ...ctx, now: () => new Date(acceptTime.getTime() + 1000) }, oppId, {
+      contractCents: 1000000,
+      platformFeeCents: 100000,
+      toolCostCents: 10000,
+      otherCostCents: 0,
+      actualHours: 5,
+    });
 
     // 重复商机（指向主商机）
     const dup = await db.opportunity.create({
@@ -194,7 +185,11 @@ describe('GET /api/v1/opportunities/:id（集成）', () => {
   it('decisions 记录接单决策（from/to/actor）', async () => {
     const { body } = await get(oppId);
     expect(body.data.decisions).toHaveLength(1);
-    expect(body.data.decisions[0]).toMatchObject({ fromStatus: 'new', toStatus: 'accepted', actor: 'user' });
+    expect(body.data.decisions[0]).toMatchObject({
+      fromStatus: 'new',
+      toStatus: 'accepted',
+      actor: 'user',
+    });
   });
 
   it('execution 附带 actualNetCents、actualHourlyCents、hoursDeviation（04 §8）', async () => {
@@ -231,6 +226,10 @@ describe('GET /api/v1/opportunities/:id（集成）', () => {
 
   it('duplicateOf 返回被重复商机的 id、title、sourceCode', async () => {
     const { body } = await get(dupId);
-    expect(body.data.duplicateOf).toMatchObject({ id: oppId, title: '电商后台系统开发', sourceCode: 'manual' });
+    expect(body.data.duplicateOf).toMatchObject({
+      id: oppId,
+      title: '电商后台系统开发',
+      sourceCode: 'manual',
+    });
   });
 });

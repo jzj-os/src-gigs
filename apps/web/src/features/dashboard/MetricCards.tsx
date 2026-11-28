@@ -20,7 +20,11 @@ export function MetricCards({
       value: counts.pendingAnalysis,
       to: '/opportunities?analysisStatus=queued&analysisStatus=running',
     },
-    { label: '需人工复核', value: counts.needsReview, to: '/opportunities?analysisStatus=needs_review' },
+    {
+      label: '需人工复核',
+      value: counts.needsReview,
+      to: '/opportunities?analysisStatus=needs_review',
+    },
     {
       label: '高分待处理',
       value: counts.qualified,

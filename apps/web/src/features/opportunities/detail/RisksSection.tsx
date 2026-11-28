@@ -26,7 +26,9 @@ export function RisksSection({ latest }: { latest: LatestAnalysisDTO | null }): 
             {data.risks.map((risk) => (
               <tr key={risk.description}>
                 <td className="border px-2 py-1">{RISK_TYPE_LABELS[risk.type] ?? risk.type}</td>
-                <td className={`border px-2 py-1 ${risk.severity === 'high' ? 'font-semibold text-red-600' : ''}`}>
+                <td
+                  className={`border px-2 py-1 ${risk.severity === 'high' ? 'font-semibold text-red-600' : ''}`}
+                >
                   {RISK_SEVERITY_LABELS[risk.severity] ?? risk.severity}
                 </td>
                 <td className="border px-2 py-1">{risk.description}</td>
@@ -55,9 +57,7 @@ export function RisksSection({ latest }: { latest: LatestAnalysisDTO | null }): 
           </ul>
         </div>
       )}
-      {data.customerQuestions.length > 0 && (
-        <QuestionList questions={data.customerQuestions} />
-      )}
+      {data.customerQuestions.length > 0 && <QuestionList questions={data.customerQuestions} />}
     </div>
   );
 }
@@ -90,16 +90,12 @@ const COMPLIANCE_LABELS: Record<string, string> = {
   off_platform_trade: '绕开平台交易',
 };
 
-function parseResult(
-  latest: LatestAnalysisDTO,
-):
-  | {
-      risks: { type: string; severity: string; description: string; mitigation?: string }[];
-      complianceFlags: readonly string[];
-      missingInformation: readonly string[];
-      customerQuestions: readonly string[];
-    }
-  | null {
+function parseResult(latest: LatestAnalysisDTO): {
+  risks: { type: string; severity: string; description: string; mitigation?: string }[];
+  complianceFlags: readonly string[];
+  missingInformation: readonly string[];
+  customerQuestions: readonly string[];
+} | null {
   if (latest.analysis.type === 'development') {
     const parsed = ProjectAnalysisSchema.safeParse(latest.analysis.result);
     return parsed.success ? parsed.data : null;
@@ -122,7 +118,9 @@ function QuestionList({ questions }: { questions: readonly string[] }): React.JS
         <h4 className="text-xs font-semibold text-neutral-500">待客户澄清</h4>
         <button
           type="button"
-          onClick={() => copy(questions.map((question, index) => `${index + 1}. ${question}`).join('\n'), 'all')}
+          onClick={() =>
+            copy(questions.map((question, index) => `${index + 1}. ${question}`).join('\n'), 'all')
+          }
           className="text-xs text-blue-600 underline"
         >
           全部复制
@@ -130,11 +128,18 @@ function QuestionList({ questions }: { questions: readonly string[] }): React.JS
       </div>
       <ul className="space-y-1">
         {questions.map((question, index) => (
-          <li key={question} className="flex items-start justify-between gap-2 rounded bg-neutral-50 px-2 py-1 text-xs">
+          <li
+            key={question}
+            className="flex items-start justify-between gap-2 rounded bg-neutral-50 px-2 py-1 text-xs"
+          >
             <span>
               {index + 1}. {question}
             </span>
-            <button type="button" onClick={() => copy(question, String(index))} className="shrink-0 text-blue-600 underline">
+            <button
+              type="button"
+              onClick={() => copy(question, String(index))}
+              className="shrink-0 text-blue-600 underline"
+            >
               {copied === String(index) ? '已复制' : '复制'}
             </button>
           </li>

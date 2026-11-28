@@ -29,7 +29,13 @@ describe('changeStatus（集成）', () => {
   it('new → following 更新状态并写 decision（actor/reason/notes/from/to）', async () => {
     await harness.reset();
     const id = await seedOpportunity(harness, 'manual');
-    const result = await changeStatus({ ...harness.ctx, now: NOW }, id, 'following', 'good_fit', '值得跟进');
+    const result = await changeStatus(
+      { ...harness.ctx, now: NOW },
+      id,
+      'following',
+      'good_fit',
+      '值得跟进',
+    );
 
     expect(result.status).toBe('following');
     const decision = await harness.db.decision.findFirstOrThrow({ where: { opportunityId: id } });
@@ -45,7 +51,9 @@ describe('changeStatus（集成）', () => {
     const id = await seedOpportunity(harness, 'manual');
     await changeStatus({ ...harness.ctx, now: NOW }, id, 'accepted');
 
-    const execution = await harness.db.executionRecord.findUniqueOrThrow({ where: { opportunityId: id } });
+    const execution = await harness.db.executionRecord.findUniqueOrThrow({
+      where: { opportunityId: id },
+    });
     expect(execution.deliveryStatus).toBe('in_progress');
     expect(execution.contractCents).toBeNull();
   });
@@ -81,9 +89,9 @@ describe('changeStatus（集成）', () => {
     await harness.reset();
     const id = await seedOpportunity(harness, 'manual');
 
-    await expect(
-      changeStatus({ ...harness.ctx, now: NOW }, id, 'completed'),
-    ).rejects.toSatisfy((error: { code?: string }) => error.code === 'INVALID_TRANSITION');
+    await expect(changeStatus({ ...harness.ctx, now: NOW }, id, 'completed')).rejects.toSatisfy(
+      (error: { code?: string }) => error.code === 'INVALID_TRANSITION',
+    );
     expect(await harness.db.decision.count({ where: { opportunityId: id } })).toBe(0);
     const opp = await harness.db.opportunity.findUniqueOrThrow({ where: { id } });
     expect(opp.status).toBe('new');

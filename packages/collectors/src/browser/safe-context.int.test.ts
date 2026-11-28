@@ -13,10 +13,7 @@ import {
   SESSION_EXPIRED,
   UNEXPECTED_REDIRECT,
 } from './guards';
-import {
-  createBrowserManager,
-  type BrowserManager,
-} from './browser-manager';
+import { createBrowserManager, type BrowserManager } from './browser-manager';
 import { startTestSite, type TestSite } from '../test-site/server';
 import { registerAdapter } from '../adapters';
 
@@ -124,8 +121,8 @@ describe('SafeContext.fetchHtml（集成）', () => {
       site.adapter.sourceCode,
       { headed: false, rateLimit: { minIntervalMs: 3000 } },
       async (ctx) => {
-      await ctx.fetchHtml(`${site.url}/list`);
-      await ctx.fetchHtml(`${site.url}/empty-list`);
+        await ctx.fetchHtml(`${site.url}/list`);
+        await ctx.fetchHtml(`${site.url}/empty-list`);
       },
     );
     expect(recordedWaits.length).toBeGreaterThanOrEqual(1);

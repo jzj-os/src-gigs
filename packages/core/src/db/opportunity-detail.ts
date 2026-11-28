@@ -174,9 +174,7 @@ export async function getOpportunityDetail(db: Db, id: string): Promise<Opportun
     duplicateOf,
     decisions: opportunity.decisions,
     execution:
-      opportunity.execution === null
-        ? null
-        : { ...opportunity.execution, estimatedHumanHours },
+      opportunity.execution === null ? null : { ...opportunity.execution, estimatedHumanHours },
   };
 }
 
@@ -194,7 +192,10 @@ async function latestScoreWithAnalysis(
   return { analysis, score: scoreFields };
 }
 
-async function duplicateOfInfo(db: Db, duplicateOfId: string | null): Promise<DuplicateOfInfo | null> {
+async function duplicateOfInfo(
+  db: Db,
+  duplicateOfId: string | null,
+): Promise<DuplicateOfInfo | null> {
   if (duplicateOfId === null) return null;
   const row = await db.opportunity.findUnique({
     where: { id: duplicateOfId },
@@ -205,7 +206,10 @@ async function duplicateOfInfo(db: Db, duplicateOfId: string | null): Promise<Du
 }
 
 // 04 §8：hoursDeviation 的基准取"接单前最近一次 Score"的 humanHours
-async function estimatedHumanHoursBeforeAccept(db: Db, opportunityId: string): Promise<number | null> {
+async function estimatedHumanHoursBeforeAccept(
+  db: Db,
+  opportunityId: string,
+): Promise<number | null> {
   const acceptDecision = await db.decision.findFirst({
     where: { opportunityId, toStatus: 'accepted' },
     orderBy: { createdAt: 'desc' },

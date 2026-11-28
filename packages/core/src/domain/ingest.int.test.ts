@@ -179,6 +179,8 @@ describe('ingestCollected（集成）', () => {
 
     expect(stats).toEqual({ created: 1, updated: 0, skipped: 0, detailFailed: 1 });
     expect(await getOpp(harness, 'ext-good-1')).not.toBeNull();
-    expect(await harness.db.opportunity.count({ where: { sourceExternalId: 'ext-bad-1' } })).toBe(0);
+    expect(await harness.db.opportunity.count({ where: { sourceExternalId: 'ext-bad-1' } })).toBe(
+      0,
+    );
   });
 });

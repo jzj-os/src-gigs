@@ -32,7 +32,10 @@ export function createRateLimiter(
   clock: RateLimiterClock,
   options: RateLimiterOptions = {},
 ): RateLimiter {
-  const minIntervalMs = Math.max(options.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS, MIN_INTERVAL_FLOOR_MS);
+  const minIntervalMs = Math.max(
+    options.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS,
+    MIN_INTERVAL_FLOOR_MS,
+  );
   const maxPagesPerRun = options.maxPagesPerRun ?? DEFAULT_MAX_PAGES_PER_RUN;
   const jitterMaxMs = options.jitterMaxMs ?? DEFAULT_JITTER_MAX_MS;
 

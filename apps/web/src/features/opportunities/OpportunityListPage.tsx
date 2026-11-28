@@ -26,6 +26,11 @@ export function OpportunityListPage(): React.JSX.Element {
   } | null>(null);
   const [searchDraft, setSearchDraft] = useState(filters.q);
 
+  // 浏览器导航（前进/后退）改变 URL 时，草稿跟随 URL，避免防抖把旧草稿写回
+  useEffect(() => {
+    setSearchDraft(filters.q);
+  }, [filters.q]);
+
   // 搜索框 400ms 防抖后同步到 URL
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -42,7 +47,12 @@ export function OpportunityListPage(): React.JSX.Element {
 
   if (opportunities.isPending) return <SkeletonRows rows={8} />;
   if (opportunities.isError) {
-    return <ErrorState message={opportunities.error.message} onRetry={() => void opportunities.refetch()} />;
+    return (
+      <ErrorState
+        message={opportunities.error.message}
+        onRetry={() => void opportunities.refetch()}
+      />
+    );
   }
   const { items, total } = opportunities.data ?? { items: [], total: 0 };
   const pageCount = Math.max(1, Math.ceil(total / filters.pageSize));
@@ -66,10 +76,10 @@ export function OpportunityListPage(): React.JSX.Element {
         className="w-full max-w-md rounded border border-neutral-300 px-3 py-1.5 text-sm"
       />
       <FilterBar
-          filters={filters}
-          onChange={applyFilters}
-          sources={(dashboard.data?.sources ?? []).map((source) => source.code)}
-        />
+        filters={filters}
+        onChange={applyFilters}
+        sources={(dashboard.data?.sources ?? []).map((source) => source.code)}
+      />
       <OpportunityTable
         items={items}
         actions={{
@@ -91,11 +101,15 @@ export function OpportunityListPage(): React.JSX.Element {
         <div className="flex items-center gap-2">
           <select
             value={filters.pageSize}
-            onChange={(e) => applyFilters({ ...filters, pageSize: Number(e.target.value), page: 1 })}
+            onChange={(e) =>
+              applyFilters({ ...filters, pageSize: Number(e.target.value), page: 1 })
+            }
             className="rounded border border-neutral-300 px-1 py-1"
           >
             {PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>{size} 条/页</option>
+              <option key={size} value={size}>
+                {size} 条/页
+              </option>
             ))}
           </select>
           <button
@@ -123,7 +137,10 @@ export function OpportunityListPage(): React.JSX.Element {
         <EmptyState
           hint="没有符合条件的商机。去来源管理启用采集，或手动录入。"
           action={
-            <Link to="/opportunities/new" className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700">
+            <Link
+              to="/opportunities/new"
+              className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+            >
               手动录入
             </Link>
           }

@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  appendExpiringEvents,
-  expireOverdueOpportunities,
-} from './auto-expire';
+import { appendExpiringEvents, expireOverdueOpportunities } from './auto-expire';
 import { createDomainHarness, type DomainHarness } from '@os/core/testing';
 import { makeOpportunityInput } from '@os/core/testing';
 
@@ -40,7 +37,10 @@ describe('expireOverdueOpportunities', () => {
       data: {
         ...makeOpportunityInput(sid),
         status: overrides.status ?? 'new',
-        deadlineAt: overrides.deadlineAt !== undefined ? overrides.deadlineAt : new Date(FIXED_NOW.getTime() - DAY_MS),
+        deadlineAt:
+          overrides.deadlineAt !== undefined
+            ? overrides.deadlineAt
+            : new Date(FIXED_NOW.getTime() - DAY_MS),
       },
     });
     return row.id;
@@ -49,9 +49,12 @@ describe('expireOverdueOpportunities', () => {
   it('截止时间已过且状态为 new/following/watching → expired，写 system 决策', async () => {
     const id = await seedOpportunity({ status: 'following' });
 
-    const count = await expireOverdueOpportunities(
-      { db: harness.db, boss: null, actor: 'system', now: () => FIXED_NOW },
-    );
+    const count = await expireOverdueOpportunities({
+      db: harness.db,
+      boss: null,
+      actor: 'system',
+      now: () => FIXED_NOW,
+    });
 
     expect(count).toBe(1);
     const opportunity = await harness.db.opportunity.findUniqueOrThrow({ where: { id } });
@@ -67,12 +70,18 @@ describe('expireOverdueOpportunities', () => {
 
   it('未到期或不在活跃状态的不处理', async () => {
     await seedOpportunity({ status: 'new', deadlineAt: new Date(FIXED_NOW.getTime() + DAY_MS) });
-    await seedOpportunity({ status: 'rejected', deadlineAt: new Date(FIXED_NOW.getTime() - DAY_MS) });
+    await seedOpportunity({
+      status: 'rejected',
+      deadlineAt: new Date(FIXED_NOW.getTime() - DAY_MS),
+    });
     await seedOpportunity({ status: 'watching', deadlineAt: null });
 
-    const count = await expireOverdueOpportunities(
-      { db: harness.db, boss: null, actor: 'system', now: () => FIXED_NOW },
-    );
+    const count = await expireOverdueOpportunities({
+      db: harness.db,
+      boss: null,
+      actor: 'system',
+      now: () => FIXED_NOW,
+    });
 
     expect(count).toBe(0);
     expect(await harness.db.decision.count()).toBe(0);
@@ -109,9 +118,13 @@ describe('appendExpiringEvents', () => {
       data: {
         ...makeOpportunityInput(sid),
         status: overrides.status ?? 'new',
-        deadlineAt: overrides.deadlineAt !== undefined ? overrides.deadlineAt : new Date(FIXED_NOW.getTime() + 12 * 60 * 60 * 1000),
+        deadlineAt:
+          overrides.deadlineAt !== undefined
+            ? overrides.deadlineAt
+            : new Date(FIXED_NOW.getTime() + 12 * 60 * 60 * 1000),
         latestScore: overrides.latestScore ?? 80,
-        latestScoreId: overrides.latestScore === null ? null : '00000000-0000-4000-8000-000000000099',
+        latestScoreId:
+          overrides.latestScore === null ? null : '00000000-0000-4000-8000-000000000099',
       },
     });
     return row.id;
@@ -120,9 +133,12 @@ describe('appendExpiringEvents', () => {
   it('24 小时内截止且达标的活跃商机写 expiring 事件', async () => {
     const id = await seedQualifiedOpportunity({ status: 'following' });
 
-    const count = await appendExpiringEvents(
-      { db: harness.db, boss: null, actor: 'system', now: () => FIXED_NOW },
-    );
+    const count = await appendExpiringEvents({
+      db: harness.db,
+      boss: null,
+      actor: 'system',
+      now: () => FIXED_NOW,
+    });
 
     expect(count).toBe(1);
     const event = await harness.db.outboxEvent.findFirstOrThrow({
@@ -136,13 +152,23 @@ describe('appendExpiringEvents', () => {
   it('每个商机最多一次：重复执行不再写', async () => {
     await seedQualifiedOpportunity({});
 
-    await appendExpiringEvents({ db: harness.db, boss: null, actor: 'system', now: () => FIXED_NOW });
-    const second = await appendExpiringEvents(
-      { db: harness.db, boss: null, actor: 'system', now: () => FIXED_NOW },
-    );
+    await appendExpiringEvents({
+      db: harness.db,
+      boss: null,
+      actor: 'system',
+      now: () => FIXED_NOW,
+    });
+    const second = await appendExpiringEvents({
+      db: harness.db,
+      boss: null,
+      actor: 'system',
+      now: () => FIXED_NOW,
+    });
 
     expect(second).toBe(0);
-    expect(await harness.db.outboxEvent.count({ where: { eventType: 'opportunity.expiring' } })).toBe(1);
+    expect(
+      await harness.db.outboxEvent.count({ where: { eventType: 'opportunity.expiring' } }),
+    ).toBe(1);
   });
 
   it('不达标、未截止内或非活跃状态的不写', async () => {
@@ -150,9 +176,12 @@ describe('appendExpiringEvents', () => {
     await seedQualifiedOpportunity({ deadlineAt: new Date(FIXED_NOW.getTime() + 2 * DAY_MS) });
     await seedQualifiedOpportunity({ deadlineAt: new Date(FIXED_NOW.getTime() - 1000) });
 
-    const count = await appendExpiringEvents(
-      { db: harness.db, boss: null, actor: 'system', now: () => FIXED_NOW },
-    );
+    const count = await appendExpiringEvents({
+      db: harness.db,
+      boss: null,
+      actor: 'system',
+      now: () => FIXED_NOW,
+    });
 
     expect(count).toBe(0);
   });

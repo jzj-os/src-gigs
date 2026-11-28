@@ -56,7 +56,13 @@ test.describe('来源管理与任务中心', () => {
       });
       const opp = await db.opportunity.findFirstOrThrow();
       await db.outboxEvent.create({
-        data: { eventType: 'opportunity.qualified', entityId: opp.id, payload: {}, status: 'dead', attempts: 3 },
+        data: {
+          eventType: 'opportunity.qualified',
+          entityId: opp.id,
+          payload: {},
+          status: 'dead',
+          attempts: 3,
+        },
       });
 
       await page.goto('/tasks');
@@ -66,10 +72,16 @@ test.describe('来源管理与任务中心', () => {
 
       // 通知 Tab：dead 事件点"重试"后该行变为待发送
       await page.getByRole('button', { name: '通知' }).click();
-      const deadRow = page.getByRole('row').filter({ hasText: '商机达标' }).filter({ hasText: '已死信' });
+      const deadRow = page
+        .getByRole('row')
+        .filter({ hasText: '商机达标' })
+        .filter({ hasText: '已死信' });
       await expect(deadRow).toBeVisible();
       await deadRow.getByRole('button', { name: '重试' }).click();
-      const retriedRow = page.getByRole('row').filter({ hasText: '商机达标' }).filter({ hasText: '待发送' });
+      const retriedRow = page
+        .getByRole('row')
+        .filter({ hasText: '商机达标' })
+        .filter({ hasText: '待发送' });
       await expect(retriedRow).toBeVisible();
       await expect(deadRow).toBeHidden();
     } finally {

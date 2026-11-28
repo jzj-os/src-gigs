@@ -4,14 +4,7 @@ import { z } from 'zod';
 
 // 等级 0-5，null = 信息不足无法判断
 export const LevelSchema = z
-  .union([
-    z.literal(0),
-    z.literal(1),
-    z.literal(2),
-    z.literal(3),
-    z.literal(4),
-    z.literal(5),
-  ])
+  .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)])
   .nullable();
 export type Level = z.infer<typeof LevelSchema>;
 
@@ -60,5 +53,4 @@ export const ComplianceFlagSchema = z.enum([
 export type ComplianceFlag = z.infer<typeof ComplianceFlagSchema>;
 
 // 上限受控的字符串列表，避免模型输出过长
-export const StrListSchema = (max: number, len = 300) =>
-  z.array(z.string().max(len)).max(max);
+export const StrListSchema = (max: number, len = 300) => z.array(z.string().max(len)).max(max);

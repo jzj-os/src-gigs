@@ -34,7 +34,9 @@ export function AppLayout(): React.JSX.Element {
                   end={item.to === '/'}
                   className={({ isActive }) =>
                     `block rounded px-3 py-2 text-sm ${
-                      isActive ? 'bg-blue-50 text-blue-700' : 'text-neutral-700 hover:bg-neutral-100'
+                      isActive
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-neutral-700 hover:bg-neutral-100'
                     }`
                   }
                 >

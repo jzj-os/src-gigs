@@ -71,7 +71,13 @@ const METHOD_LABELS: Record<string, string> = {
   human: '人工',
 };
 
-function ListBlock({ title, items }: { title: string; items: readonly string[] }): React.JSX.Element {
+function ListBlock({
+  title,
+  items,
+}: {
+  title: string;
+  items: readonly string[];
+}): React.JSX.Element {
   if (items.length === 0) return <div />;
   return (
     <div>

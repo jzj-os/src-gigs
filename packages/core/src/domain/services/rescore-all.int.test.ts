@@ -46,12 +46,14 @@ describe('rescoreAllScores（集成）', () => {
     const sourceId = await harness.seedSource('manual');
     const analysis = await harness.db.analysis.create({
       data: {
-        opportunityId: (await harness.db.opportunity.create({
-          data: {
-            ...makeOpportunityInput(sourceId),
-            category: overrides.category ?? 'development',
-          },
-        })).id,
+        opportunityId: (
+          await harness.db.opportunity.create({
+            data: {
+              ...makeOpportunityInput(sourceId),
+              category: overrides.category ?? 'development',
+            },
+          })
+        ).id,
         type: overrides.category === 'automation' ? 'automation' : 'project',
         status: 'succeeded',
         userPrompt: 'p',
@@ -98,9 +100,7 @@ describe('rescoreAllScores（集成）', () => {
     expect(opportunity.latestScoreId).not.toBeNull();
     const scores = await harness.db.score.findMany({ orderBy: { createdAt: 'asc' } });
     expect(scores).toHaveLength(2);
-    expect(opportunity.latestScoreId).toBe(
-      scores.find((s) => s.id !== scores[0]?.id)?.id ?? null,
-    );
+    expect(opportunity.latestScoreId).toBe(scores.find((s) => s.id !== scores[0]?.id)?.id ?? null);
     expect(await harness.db.outboxEvent.count()).toBe(0);
   });
 

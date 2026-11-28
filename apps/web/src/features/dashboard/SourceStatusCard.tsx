@@ -22,7 +22,11 @@ function useCollectSource() {
 }
 
 // 08-web.md §3.1：来源状态卡（会话状态圆点、最近采集时间、暂停原因、"立即采集"按钮）
-export function SourceStatusCard({ sources }: { sources: readonly DashboardSourceDTO[] }): React.JSX.Element {
+export function SourceStatusCard({
+  sources,
+}: {
+  sources: readonly DashboardSourceDTO[];
+}): React.JSX.Element {
   return (
     <div className="rounded-lg border border-neutral-200 bg-white p-4">
       <h2 className="mb-3 text-sm font-semibold">来源状态</h2>
@@ -43,7 +47,10 @@ function SourceRow({ source }: { source: DashboardSourceDTO }): React.JSX.Elemen
   const collect = useCollectSource();
   return (
     <li className="flex items-center gap-2 text-sm">
-      <span className={`inline-block size-2 shrink-0 rounded-full ${SESSION_DOT_CLASS[source.sessionStatus]}`} title={source.sessionStatus} />
+      <span
+        className={`inline-block size-2 shrink-0 rounded-full ${SESSION_DOT_CLASS[source.sessionStatus]}`}
+        title={source.sessionStatus}
+      />
       <span className="min-w-0 flex-1 truncate" title={source.name}>
         {source.name}
       </span>

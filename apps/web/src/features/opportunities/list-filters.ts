@@ -48,7 +48,11 @@ function enumValues<S extends { options: readonly unknown[] }>(schema: S): strin
   return (schema.options as readonly string[]).slice();
 }
 
-function parseEnumArray<T extends string>(params: URLSearchParams, key: string, allowed: readonly T[]): T[] {
+function parseEnumArray<T extends string>(
+  params: URLSearchParams,
+  key: string,
+  allowed: readonly T[],
+): T[] {
   const values = params.getAll(key);
   return values.filter((value): value is T => (allowed as readonly string[]).includes(value));
 }
@@ -81,9 +85,10 @@ export function parseFilters(params: URLSearchParams): OpportunityFilters {
     recommendation: parseEnumArray(params, 'recommendation', RECOMMENDATION_VALUES),
     scoreMin: scoreMinRaw,
     includeExcluded: params.get('includeExcluded') === 'true',
-    sort: sortRaw !== null && (SORT_VALUES as string[]).includes(sortRaw)
-      ? (sortRaw as OpportunitySort)
-      : DEFAULT_FILTERS.sort,
+    sort:
+      sortRaw !== null && (SORT_VALUES as string[]).includes(sortRaw)
+        ? (sortRaw as OpportunitySort)
+        : DEFAULT_FILTERS.sort,
     page,
     pageSize: [20, 50, 100].includes(pageSize) ? pageSize : DEFAULT_PAGE_SIZE,
   };
@@ -110,7 +115,8 @@ export function filtersToSearchParams(filters: OpportunityFilters): URLSearchPar
   if (filters.includeExcluded) params.set('includeExcluded', 'true');
   if (filters.sort !== DEFAULT_FILTERS.sort) params.set('sort', filters.sort);
   if (filters.page !== 1) params.set('page', String(filters.page));
-  if (filters.pageSize !== DEFAULT_FILTERS.pageSize) params.set('pageSize', String(filters.pageSize));
+  if (filters.pageSize !== DEFAULT_FILTERS.pageSize)
+    params.set('pageSize', String(filters.pageSize));
   return params;
 }
 

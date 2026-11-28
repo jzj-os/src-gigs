@@ -20,10 +20,15 @@ export function PreferenceForm({
   onSave: (preference: Preference) => void;
   saving: boolean;
 }): React.JSX.Element {
-  const [values, setValues] = useState<PreferenceFormValues>(() => preferenceToFormValues(preference));
+  const [values, setValues] = useState<PreferenceFormValues>(() =>
+    preferenceToFormValues(preference),
+  );
   const [error, setError] = useState<string | null>(null);
 
-  function update<K extends keyof PreferenceFormValues>(key: K, value: PreferenceFormValues[K]): void {
+  function update<K extends keyof PreferenceFormValues>(
+    key: K,
+    value: PreferenceFormValues[K],
+  ): void {
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
@@ -39,23 +44,66 @@ export function PreferenceForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4"
+    >
       <h2 className="text-base font-semibold">偏好</h2>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <TagList label="擅长技能" tags={values.skillsStrong} onChange={(t) => update('skillsStrong', t)} addLabel="添加擅长技能" />
-        <TagList label="掌握技能" tags={values.skillsFamiliar} onChange={(t) => update('skillsFamiliar', t)} addLabel="添加掌握技能" />
-        <TagList label="回避技能" tags={values.skillsAvoid} onChange={(t) => update('skillsAvoid', t)} addLabel="添加回避技能" />
+        <TagList
+          label="擅长技能"
+          tags={values.skillsStrong}
+          onChange={(t) => update('skillsStrong', t)}
+          addLabel="添加擅长技能"
+        />
+        <TagList
+          label="掌握技能"
+          tags={values.skillsFamiliar}
+          onChange={(t) => update('skillsFamiliar', t)}
+          addLabel="添加掌握技能"
+        />
+        <TagList
+          label="回避技能"
+          tags={values.skillsAvoid}
+          onChange={(t) => update('skillsAvoid', t)}
+          addLabel="添加回避技能"
+        />
       </div>
 
-      <TagList label="工具" tags={values.tools} onChange={(t) => update('tools', t)} addLabel="添加工具" />
+      <TagList
+        label="工具"
+        tags={values.tools}
+        onChange={(t) => update('tools', t)}
+        addLabel="添加工具"
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <TextField label="目标时薪（元）" value={values.targetHourlyYuan} onChange={(v) => update('targetHourlyYuan', v)} />
-        <TextField label="最低预算（元）" value={values.minBudgetYuan} onChange={(v) => update('minBudgetYuan', v)} />
-        <TextField label="风险缓冲（0-1）" value={values.riskBufferRate} onChange={(v) => update('riskBufferRate', v)} />
-        <TextField label="达标分数线" value={values.qualifiedThreshold} onChange={(v) => update('qualifiedThreshold', v)} />
-        <TextField label="分类最低置信度（0-1）" value={values.classificationMinConfidence} onChange={(v) => update('classificationMinConfidence', v)} />
+        <TextField
+          label="目标时薪（元）"
+          value={values.targetHourlyYuan}
+          onChange={(v) => update('targetHourlyYuan', v)}
+        />
+        <TextField
+          label="最低预算（元）"
+          value={values.minBudgetYuan}
+          onChange={(v) => update('minBudgetYuan', v)}
+        />
+        <TextField
+          label="风险缓冲（0-1）"
+          value={values.riskBufferRate}
+          onChange={(v) => update('riskBufferRate', v)}
+        />
+        <TextField
+          label="达标分数线"
+          value={values.qualifiedThreshold}
+          onChange={(v) => update('qualifiedThreshold', v)}
+        />
+        <TextField
+          label="分类最低置信度（0-1）"
+          value={values.classificationMinConfidence}
+          onChange={(v) => update('classificationMinConfidence', v)}
+        />
       </div>
 
       <div className="space-y-2">
@@ -66,16 +114,33 @@ export function PreferenceForm({
               key={code}
               label={code}
               value={rate}
-              onChange={(v) => update('platformFeeRates', { ...values.platformFeeRates, [code]: v })}
+              onChange={(v) =>
+                update('platformFeeRates', { ...values.platformFeeRates, [code]: v })
+              }
             />
           ))}
         </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <TagList label="开发项目关键词" tags={values.developmentKeywords} onChange={(t) => update('developmentKeywords', t)} addLabel="添加开发关键词" />
-        <TagList label="自动化关键词" tags={values.automationKeywords} onChange={(t) => update('automationKeywords', t)} addLabel="添加自动化关键词" />
-        <TagList label="排除关键词" tags={values.excludeKeywords} onChange={(t) => update('excludeKeywords', t)} addLabel="添加排除关键词" />
+        <TagList
+          label="开发项目关键词"
+          tags={values.developmentKeywords}
+          onChange={(t) => update('developmentKeywords', t)}
+          addLabel="添加开发关键词"
+        />
+        <TagList
+          label="自动化关键词"
+          tags={values.automationKeywords}
+          onChange={(t) => update('automationKeywords', t)}
+          addLabel="添加自动化关键词"
+        />
+        <TagList
+          label="排除关键词"
+          tags={values.excludeKeywords}
+          onChange={(t) => update('excludeKeywords', t)}
+          addLabel="添加排除关键词"
+        />
       </div>
 
       <label className="flex items-center gap-1.5 text-sm">

@@ -1,10 +1,6 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 
-import {
-  createDomainHarness,
-  seedSource,
-  type DomainHarness,
-} from '../../testing/domain-harness';
+import { createDomainHarness, seedSource, type DomainHarness } from '../../testing/domain-harness';
 import { makeOpportunityInput } from '../../testing/factories';
 import { upsertExecution } from './upsert-execution';
 

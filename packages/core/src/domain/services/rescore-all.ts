@@ -52,7 +52,10 @@ async function rescoreOne(
 ): Promise<boolean> {
   const latestScoreId = opportunity.latestScoreId;
   const isDevelopment = opportunity.category === 'development';
-  if (latestScoreId === null || (opportunity.category !== 'development' && opportunity.category !== 'automation')) {
+  if (
+    latestScoreId === null ||
+    (opportunity.category !== 'development' && opportunity.category !== 'automation')
+  ) {
     return false;
   }
   const analysis = await db.analysis.findFirst({
@@ -62,22 +65,21 @@ async function rescoreOne(
   if (analysis === null || analysis.result === null) {
     return false;
   }
-  const score =
-    isDevelopment
-      ? scoreDevelopment({
-          analysis: ProjectAnalysisResultSchema.parse(analysis.result),
-          budget: { minCents: opportunity.budgetMinCents, maxCents: opportunity.budgetMaxCents },
-          sourceCode: opportunity.source.code,
-          preference,
-          policy,
-        })
-      : scoreAutomation({
-          analysis: AutomationAnalysisResultSchema.parse(analysis.result),
-          budget: { minCents: opportunity.budgetMinCents, maxCents: opportunity.budgetMaxCents },
-          sourceCode: opportunity.source.code,
-          preference,
-          policy,
-        });
+  const score = isDevelopment
+    ? scoreDevelopment({
+        analysis: ProjectAnalysisResultSchema.parse(analysis.result),
+        budget: { minCents: opportunity.budgetMinCents, maxCents: opportunity.budgetMaxCents },
+        sourceCode: opportunity.source.code,
+        preference,
+        policy,
+      })
+    : scoreAutomation({
+        analysis: AutomationAnalysisResultSchema.parse(analysis.result),
+        budget: { minCents: opportunity.budgetMinCents, maxCents: opportunity.budgetMaxCents },
+        sourceCode: opportunity.source.code,
+        preference,
+        policy,
+      });
   await db.$transaction(async (tx) => {
     const scoreRow = await tx.score.create({
       data: {

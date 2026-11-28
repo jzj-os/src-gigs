@@ -21,10 +21,16 @@ export function TopOpportunities({
         <ul className="divide-y divide-neutral-100">
           {items.map((item) => (
             <li key={item.id} className="flex items-center gap-3 py-2">
-              <Link to={`/opportunities/${item.id}`} className="min-w-0 flex-1 truncate hover:text-blue-600" title={item.title}>
+              <Link
+                to={`/opportunities/${item.id}`}
+                className="min-w-0 flex-1 truncate hover:text-blue-600"
+                title={item.title}
+              >
                 {item.title}
               </Link>
-              <span className="shrink-0 text-xs text-neutral-500">{sourceLabel(item.sourceCode)}</span>
+              <span className="shrink-0 text-xs text-neutral-500">
+                {sourceLabel(item.sourceCode)}
+              </span>
               <ScoreBadge item={item} />
               <span className="w-16 shrink-0 text-xs text-neutral-600">
                 {recommendationLabel(item.latestRecommendation) || '—'}

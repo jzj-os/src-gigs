@@ -22,7 +22,10 @@ test.describe('用例 2：文本录入与自动分析', () => {
     // 详情页右栏出现总分（分析中每 3 秒轮询，FakeLlm 分析很快）
     await expect(page.getByText(/置信度/).first()).toBeVisible({ timeout: 45_000 });
     // 评分明细分区可见，展开第一个维度的证据
-    await page.getByRole('button', { name: /证据（/ }).first().click();
+    await page
+      .getByRole('button', { name: /证据（/ })
+      .first()
+      .click();
     await expect(page.getByText('AI 判断').first()).toBeVisible();
   });
 });

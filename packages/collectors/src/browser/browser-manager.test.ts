@@ -16,7 +16,9 @@ describe('profile 占用错误识别', () => {
   });
 
   it('识别 SingletonLock 相关报错', () => {
-    expect(isProfileInUseError(new Error('Failed to create SingletonLock: profile is in use'))).toBe(true);
+    expect(
+      isProfileInUseError(new Error('Failed to create SingletonLock: profile is in use')),
+    ).toBe(true);
     expect(isProfileInUseError(new Error('user data directory is already in use'))).toBe(true);
   });
 
