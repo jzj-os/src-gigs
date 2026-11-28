@@ -2,7 +2,10 @@ import { MAINTENANCE_QUEUE, createBoss, createDb, destroyBoss, loadConfig } from
 import type { Boss, Db } from '@os/core';
 import { createLogger } from '@os/core';
 
+import { createBrowserManager } from '@os/collectors';
+
 import { startHeartbeat } from './heartbeat';
+import { createCollectionHandler } from './handlers/collection';
 import { registerHandlers, type WorkerHandlers } from './handlers';
 
 // 03-domain.md §7：maintenance 定时（Asia/Shanghai）。来源 cron 同步在 T-19 加入。
@@ -20,11 +23,16 @@ async function registerSchedules(boss: Boss, tz: string): Promise<void> {
   }
 }
 
-function defaultHandlers(db: Db, log: ReturnType<typeof createLogger>): WorkerHandlers {
+function defaultHandlers(
+  db: Db,
+  boss: Boss,
+  log: ReturnType<typeof createLogger>,
+  browserProfileDir: string,
+): WorkerHandlers {
+  // T-12：采集 handler（06 §4）。browserManager 在 worker 生命周期内复用。
+  const browserManager = createBrowserManager({ profileDir: browserProfileDir });
   return {
-    collection: async (payload) => {
-      log.info({ sourceCode: payload.sourceCode }, 'collection handler: TODO(T-12)');
-    },
+    collection: createCollectionHandler({ db, boss, log, browserManager }),
     analysis: async (payload) => {
       log.info({ opportunityId: payload.opportunityId }, 'analysis handler: TODO(T-11)');
     },
@@ -39,7 +47,7 @@ async function main(): Promise<void> {
   const log = createLogger('worker', { level: config.logLevel });
   const db = createDb(config.databaseUrl);
   const boss = await createBoss(config.databaseUrl);
-  await registerHandlers(boss, defaultHandlers(db, log));
+  await registerHandlers(boss, defaultHandlers(db, boss, log, config.browserProfileDir));
   await registerSchedules(boss, 'Asia/Shanghai');
   const heartbeat = startHeartbeat(db);
   log.info('worker started');

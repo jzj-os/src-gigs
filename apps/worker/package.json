@@ -17,6 +17,7 @@
     "commander": "15.1.0"
   },
   "devDependencies": {
+    "pino": "10.4.0",
     "tsx": "4.23.15"
   }
 }
