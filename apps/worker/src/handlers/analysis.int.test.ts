@@ -373,4 +373,51 @@ describe('analysis handler（集成）', () => {
     expect(opportunity.analysisStatus).toBe('failed');
     expect(opportunity.analysisError).toBe('LLM_BUDGET_EXCEEDED');
   });
+
+  // ---------- qualified 最多一次 ----------
+
+  it('qualified 事件每个商机只发一次（重新分析不再发）', async () => {
+    scripts.classify = [HIGH_CLASSIFICATION];
+    scripts['project-scout'] = [HIGH_PROJECT];
+    const id = await seedQueuedOpportunity();
+
+    await handle({ opportunityId: id }, finalJob());
+    await harness.db.opportunity.update({
+      where: { id },
+      data: { analysisStatus: 'queued' },
+    });
+    await handle({ opportunityId: id }, finalJob());
+
+    const qualified = await harness.db.outboxEvent.findMany({
+      where: { eventType: 'opportunity.qualified', entityId: id },
+    });
+    expect(qualified).toHaveLength(1);
+    // 第二次分析仍产生新的 analyzed 事件与 Score
+    const analyzed = await harness.db.outboxEvent.findMany({
+      where: { eventType: 'opportunity.analyzed', entityId: id },
+    });
+    expect(analyzed).toHaveLength(2);
+    expect(await harness.db.score.count()).toBe(2);
+  });
+
+  it('LLM 分类为 automation → 走自动化分析与 scoreAutomation', async () => {
+    scripts.classify = [JSON.stringify({ category: 'automation', confidence: 0.9, reason: '交付物是数据整理结果' })];
+    scripts['automation-scout'] = [HIGH_AUTOMATION];
+    const id = await seedQueuedOpportunity();
+
+    await handle({ opportunityId: id }, finalJob());
+
+    const opportunity = await harness.db.opportunity.findUniqueOrThrow({ where: { id } });
+    expect(opportunity.category).toBe('automation');
+    expect(opportunity.analysisStatus).toBe('done');
+    expect(opportunity.latestScoreId).not.toBeNull();
+    const analysis = await harness.db.analysis.findFirstOrThrow({
+      where: { type: 'automation' },
+    });
+    expect(analysis.status).toBe('succeeded');
+    const score = await harness.db.score.findFirstOrThrow({
+      where: { analysisId: analysis.id },
+    });
+    expect(score.recommendation).toBe(opportunity.latestRecommendation);
+  });
 });
