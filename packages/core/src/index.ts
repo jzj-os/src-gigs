@@ -29,5 +29,12 @@ export {
   parseDuration,
 } from './domain/normalize';
 export { ingestCollected, type IngestStats } from './domain/ingest';
+export {
+  clearSourcePause,
+  recordCollectionFailure,
+  recordCollectionSuccess,
+  PAUSE_REASON_BY_CODE,
+} from './domain/collection-state';
+export { findRecentItems, touchOpportunitiesLastSeen } from './db/collected-items';
 export { computeActual, type ActualResult } from './scoring/actual';
 export type { OpportunityExecution } from './db';
