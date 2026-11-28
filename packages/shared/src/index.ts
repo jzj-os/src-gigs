@@ -64,4 +64,10 @@ export {
 export { SettingsPayloadSchema, type SettingsPayload } from './api/settings';
 export { DashboardCountsSchema, type DashboardCounts } from './api/dashboard';
 export { DECISION_REASONS, type DecisionReason, type DecisionReasonStatus } from './enums';
+export {
+  matchSourceUrl,
+  parseExternalId,
+  type KnownSourceCode,
+  type SourceUrlMatch,
+} from './source-urls';
 export { type NormalizedOpportunity, type PrefilterReason } from './types/normalized-opportunity';
