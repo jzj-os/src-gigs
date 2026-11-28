@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatAbsoluteTime, formatRelativeTime } from './time';
+import { formatAbsoluteTime, formatDurationMs, formatRelativeTime } from './time';
 
 const NOW = new Date('2026-11-29T12:00:00+08:00');
 
@@ -31,5 +31,27 @@ describe('formatAbsoluteTime', () => {
 
   it('null 显示 —', () => {
     expect(formatAbsoluteTime(null)).toBe('—');
+  });
+});
+
+describe('formatDurationMs', () => {
+  it('空值显示占位符', () => {
+    expect(formatDurationMs(null)).toBe('—');
+  });
+
+  it('一秒以内显示毫秒', () => {
+    expect(formatDurationMs(800)).toBe('800 毫秒');
+  });
+
+  it('一秒到一分钟显示秒', () => {
+    expect(formatDurationMs(45_000)).toBe('45 秒');
+  });
+
+  it('一分钟以上显示分和秒', () => {
+    expect(formatDurationMs(75_000)).toBe('1 分 15 秒');
+  });
+
+  it('一小时以上显示小时和分', () => {
+    expect(formatDurationMs(3_900_000)).toBe('1 小时 5 分');
   });
 });

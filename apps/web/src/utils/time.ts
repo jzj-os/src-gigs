@@ -40,3 +40,16 @@ export function formatAbsoluteTime(date: Date | string | null): string {
     parts.find((part) => part.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
 }
+
+// 08-web.md §3.5/§3.6：耗时显示——秒以内"n 秒"，分钟以内"n 分 m 秒"，否则"n 小时 m 分"
+export function formatDurationMs(durationMs: number | null): string {
+  if (durationMs === null) return DASH;
+  if (durationMs < 1000) return `${durationMs} 毫秒`;
+  const totalSeconds = Math.round(durationMs / 1000);
+  if (totalSeconds < 60) return `${totalSeconds} 秒`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return `${minutes} 分 ${seconds} 秒`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours} 小时 ${minutes % 60} 分`;
+}

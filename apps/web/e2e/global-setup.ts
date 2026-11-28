@@ -42,7 +42,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   workerProcess.stdout?.on('data', (chunk: Buffer) => process.stdout.write(`[worker] ${chunk}`));
-  workerProcess.stderr?.on('data', (chunk: Buffer) => process.stdout.write(`[worker:err] ${chunk}`));
+  workerProcess.stderr?.on('data', (chunk: Buffer) =>
+    process.stdout.write(`[worker:err] ${chunk}`),
+  );
   workerProcess.on('error', (error) => {
     process.stdout.write(`[worker] spawn error: ${error.message}\n`);
   });
@@ -80,6 +82,15 @@ export async function seedE2eData(db: Db): Promise<void> {
     data: {
       code: 'programmer_inn',
       name: '程序员客栈',
+      enabled: true,
+      sessionStatus: 'unknown',
+      config: SourceConfigSchema.parse({}),
+    },
+  });
+  await db.source.create({
+    data: {
+      code: 'zbj',
+      name: '猪八戒网',
       enabled: true,
       sessionStatus: 'unknown',
       config: SourceConfigSchema.parse({}),

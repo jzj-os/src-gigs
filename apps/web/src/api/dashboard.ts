@@ -18,6 +18,7 @@ export interface DashboardSourceDTO {
 export interface DashboardAlertsDTO {
   workerDown: boolean;
   llmBudgetExceeded: boolean;
+  webhookNotConfigured: boolean;
   pausedSources: { code: string; name: string; pausedReason: string }[];
 }
 
