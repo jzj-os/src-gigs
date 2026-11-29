@@ -61,3 +61,54 @@ describe('ZbjAdapter.isLoggedIn', () => {
     expect(zbjAdapter.isLoggedIn('<html><body></body></html>')).toBe(false);
   });
 });
+
+const LIST_URL = 'https://www.zbj.com/xq/wzkf/?page=1';
+
+describe('ZbjAdapter.parseList', () => {
+  const items = () => zbjAdapter.parseList(readFixture('sample-list.html'), LIST_URL);
+
+  it('解析出全部需求卡片的 ID、链接与标题', () => {
+    expect(items()).toHaveLength(6);
+    expect(items()[0]).toEqual({
+      externalId: 'cnnKaPYQ9IiMJVFp',
+      url: 'https://www.zbj.com/xq/cnnKaPYQ9IiMJVFp.html',
+      title: '需要搭建一个公司网站',
+      budgetText: '800元',
+      publishedText: '2023-11-13发布',
+      statusText: '进行中',
+      tags: ['招标-按时间付费'],
+    });
+  });
+
+  it('预算保留原文（固定价、区间价与"待服务商报价"）', () => {
+    const budgets = items().map((item) => item.budgetText);
+    expect(budgets).toEqual([
+      '800元',
+      '待服务商报价',
+      '3000元',
+      '10080元',
+      '100000-200000元',
+      '16800元',
+    ]);
+  });
+
+  it('付费方式与卡片标签合并进 tags（付费方式在前）', () => {
+    const tags = items().map((item) => item.tags);
+    expect(tags[1]).toEqual(['招标-按项目付费', '网站整站开发', '其他', 'PC网站']);
+    expect(tags[2]).toEqual([
+      '招标-按项目付费',
+      '网站整站开发',
+      '企业网站',
+      '展示型网站',
+      'PC+手机网站',
+      '中文网站',
+      '不限',
+      '不限',
+    ]);
+  });
+
+  it('状态文本含进行中与已完结两种', () => {
+    const statuses = items().map((item) => item.statusText);
+    expect(statuses).toEqual(['进行中', '进行中', '进行中', '已完结', '已完结', '进行中']);
+  });
+});

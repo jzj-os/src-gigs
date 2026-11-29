@@ -1,12 +1,59 @@
 import * as cheerio from 'cheerio';
 
-import type { NormalizedOpportunity } from '@os/shared';
+import { AppError, cleanText } from '@os/core';
 
-import type { RawDetail, SourceAdapter } from '../types';
+import type { NormalizedOpportunity } from '@os/shared';
+import type { RawDetail, RawListItem, SourceAdapter } from '../types';
+import { PAGE_STRUCTURE_CHANGED } from '../codes';
 import { ZBJ_SELECTORS } from './selectors';
 
-// 需求详情 URL：https://www.zbj.com/xq/<base62>.html（至少 8 位，排除列表页与短路径）
+// 需求详情 URL：https://www.zbj.com/xq/<base62>.html（ID 至少 8 位，排除列表页与短路径）
 const DETAIL_URL_PATTERN = /^https?:\/\/(?:[^/\s]+\.)?zbj\.com\/xq\/([A-Za-z0-9]{8,})\.html/;
+
+function textOrUndefined(text: string): string | undefined {
+  const cleaned = cleanText(text);
+  return cleaned === '' ? undefined : cleaned;
+}
+
+// 列表页卡片 → RawListItem。无效卡片（缺链接或标题）跳过。
+function parseList(html: string, pageUrl: string): RawListItem[] {
+  const $ = cheerio.load(html);
+  const cards = $(ZBJ_SELECTORS.listItem).toArray();
+  const items: RawListItem[] = [];
+  $(ZBJ_SELECTORS.listItem).each((_, card) => {
+    const $card = $(card);
+    const href = $card.find(ZBJ_SELECTORS.itemLink).first().attr('href');
+    if (href === undefined || href === '') return;
+    const absoluteUrl = new URL(href, pageUrl).toString();
+    const externalId = zbjAdapter.parseExternalId(absoluteUrl);
+    const title = cleanText($card.find(ZBJ_SELECTORS.itemTitle).text());
+    if (externalId === null || title === '') return;
+    const payTypes = $card
+      .find(ZBJ_SELECTORS.itemPayType)
+      .map((_, element) => cleanText($(element).text()))
+      .get();
+    const labels = $card
+      .find(ZBJ_SELECTORS.itemLabel)
+      .map((_, element) => cleanText($(element).text()))
+      .get();
+    items.push({
+      externalId,
+      url: absoluteUrl,
+      title,
+      budgetText: textOrUndefined($card.find(ZBJ_SELECTORS.itemBudget).text()),
+      publishedText: textOrUndefined($card.find(ZBJ_SELECTORS.itemMark).last().text()),
+      statusText: textOrUndefined($card.find(ZBJ_SELECTORS.itemStatus).text()),
+      tags: [...payTypes, ...labels],
+    });
+  });
+  // 06 §3：0 项或超过一半的卡片缺 externalId/title → 结构变化
+  if (items.length === 0 || items.length * 2 < cards.length) {
+    throw new AppError(PAGE_STRUCTURE_CHANGED, '猪八戒列表页结构变化，需更新解析器', {
+      retryable: false,
+    });
+  }
+  return items;
+}
 
 // T-17：猪八戒网 Adapter。按 TDD 循环逐个行为填充。
 export const zbjAdapter: SourceAdapter = {
@@ -18,7 +65,7 @@ export const zbjAdapter: SourceAdapter = {
   challengeSelectors: [],
   sessionCheckUrl: 'https://www.zbj.com/xq/wzkf/',
   isLoggedIn: (html: string): boolean => cheerio.load(html)(ZBJ_SELECTORS.listItem).length > 0,
-  parseList: () => [],
+  parseList,
   parseDetail: (): RawDetail => {
     throw new Error('未实现');
   },
