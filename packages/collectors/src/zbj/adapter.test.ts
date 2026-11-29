@@ -178,3 +178,56 @@ describe('ZbjAdapter.parseDetail（招募金额布局）', () => {
     expect(detail().sourceClosed).toBe(false);
   });
 });
+
+describe('ZbjAdapter.parseDetail（预算金额/需人才报价布局）', () => {
+  // detail-rjkf-2 对应的卡片：TMS、CRM企业管理系统模版开发（rjkf）
+  const BAOJIA_URL = 'https://www.zbj.com/xq/hMdEEhat9M8OePeB.html';
+  const detail = () => zbjAdapter.parseDetail(readFixture('sample-detail-baojia.html'), BAOJIA_URL);
+
+  it('预算行取"预算金额"（需人才报价），无招募截止日期', () => {
+    expect(detail().title).toBe('TMS、CRM企业管理系统模版开发');
+    expect(detail().budgetText).toBe('需人才报价');
+    expect(detail().deadlineText).toBeUndefined();
+    expect(detail().publishedText).toBe('2026-09-22发布');
+    expect(detail().durationText).toBeUndefined();
+  });
+
+  it('无职位技能时 tags 只有付费方式', () => {
+    expect(detail().tags).toEqual(['招标-按项目付费']);
+  });
+});
+
+describe('ZbjAdapter.parseDetail（关闭态与结构异常）', () => {
+  it('状态标签为"已选标"时 sourceClosed 为 true', () => {
+    const detail = zbjAdapter.parseDetail(
+      readFixture('sample-detail-closed.html'),
+      'https://www.zbj.com/xq/cnnKaPYQ9IiMJVFp.html',
+    );
+    expect(detail.statusText).toBe('已选标');
+    expect(detail.sourceClosed).toBe(true);
+  });
+
+  it('详情页缺失标题时抛 PAGE_STRUCTURE_CHANGED（不可重试）', () => {
+    try {
+      zbjAdapter.parseDetail(
+        '<html><body><div class="content-main">只有正文</div></body></html>',
+        DETAIL_URL,
+      );
+      throw new Error('应当抛错');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe('PAGE_STRUCTURE_CHANGED');
+      expect((error as AppError).retryable).toBe(false);
+    }
+  });
+
+  it('详情页缺失状态标签时抛 PAGE_STRUCTURE_CHANGED（避免静默标为已关闭）', () => {
+    const noStatus = `
+    <html><body>
+      <div class="content-main">
+        <div class="up-name"><div class="really-title">只有标题</div></div>
+      </div>
+    </body></html>`;
+    expect(() => zbjAdapter.parseDetail(noStatus, DETAIL_URL)).toThrowError(AppError);
+  });
+});

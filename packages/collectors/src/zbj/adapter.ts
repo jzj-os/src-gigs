@@ -108,6 +108,7 @@ function parseDetail(html: string, pageUrl: string): RawDetail {
     ZBJ_SELECTORS.infoItemValue,
   );
   const description = rows.get('需求描述') ?? '';
+  // "招募金额"（雇主/招标布局）与"预算金额"（人才报价布局）两种预算行的兜底顺序
   const budget = rows.get('招募金额') ?? rows.get('预算金额');
   const duration = infoItems.get('雇用时长');
   const deadline = infoItems.get('招募截止日期');
