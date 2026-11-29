@@ -17,4 +17,13 @@ describe('parseBudget', () => {
     const result = parseBudget(text);
     expect(result).toEqual({ minCents: min, maxCents: max, text });
   });
+
+  // T-13：程序员客栈薪资 "￥1-6K/月" 格式，K = 1000 元
+  it.each([
+    ['￥1-6K/月', 100000, 600000],
+    ['3k', 300000, 300000],
+  ])('K 单位金额"%s"时 min=%s max=%s', (text, min, max) => {
+    const result = parseBudget(text);
+    expect(result).toEqual({ minCents: min, maxCents: max, text });
+  });
 });
