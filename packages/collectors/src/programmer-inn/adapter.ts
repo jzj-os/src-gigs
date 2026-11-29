@@ -17,6 +17,27 @@ function textOrUndefined($: cheerio.CheerioAPI, text: string): string | undefine
   return cleaned === '' ? undefined : cleaned;
 }
 
+// 详情页状态在 inline script 的 window.__NUXT__ 里；页面被裁剪或 SSR 结构变化
+// 时 script 可能缺失，此时返回 undefined（状态未知，非关闭）。
+function extractScriptField(html: string, field: string): string | undefined {
+  const match = new RegExp(`${field}:"([^"]*)"`).exec(html);
+  return match?.[1] === undefined ? undefined : match[1];
+}
+
+function optionalText($: cheerio.CheerioAPI, selector: string): string[] {
+  const cleaned = cleanText($(selector).text());
+  return cleaned === '' ? [] : [cleaned];
+}
+
+const SCRIPT_TAG_PATTERN = /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi;
+
+function stripScripts(html: string): string {
+  return html.replace(SCRIPT_TAG_PATTERN, '');
+}
+
+// 平台显示已结束/已关闭/已下线的文案标记（script 缺失时的 DOM 兜底判断）
+const CLOSED_MARKERS = ['已结束', '已关闭', '已下线'] as const;
+
 function parseListItems($: cheerio.CheerioAPI, pageUrl: string): RawListItem[] {
   // 卡片内嵌公司链接是不合法 HTML，parse5 解析后发布时间所在 div.bottomArea
   // 会移出卡片成为兄弟节点（内含一个空的 a.cell 尾片段），按 externalId 关联。
@@ -103,14 +124,39 @@ export function createProgrammerInnAdapter(): SourceAdapter {
       }
       return items;
     },
-    parseDetail: (_html: string, pageUrl: string): RawDetail => {
+    parseDetail: (html, pageUrl) => {
+      const $ = cheerio.load(html);
+      const title = cleanText($(PROGRAMMER_INN_SELECTORS.detailTitle).text());
+      if (title === '') {
+        throw new AppError(PAGE_STRUCTURE_CHANGED, '详情页缺少标题，需更新解析器', {
+          retryable: false,
+        });
+      }
+      const externalId = JOB_URL_PATTERN.exec(pageUrl)?.[1] ?? '';
+      const statusName = extractScriptField(html, 'statusName');
+      const workTypeName = extractScriptField(html, 'workTypeName');
+      const experienceName = extractScriptField(html, 'experienceName');
+      const tags = [
+        ...(workTypeName !== undefined ? [workTypeName] : []),
+        ...(experienceName !== undefined ? [experienceName] : []),
+        ...optionalText($, PROGRAMMER_INN_SELECTORS.detailExperience),
+      ];
+      const uniqueTags = [...new Set(tags)];
+      const scriptPresent = statusName !== undefined;
+      const domText = stripScripts(html);
+      const domSaysClosed = CLOSED_MARKERS.some((marker) => domText.includes(marker));
       return {
-        externalId: '',
+        externalId,
         url: pageUrl,
-        title: '',
-        descriptionText: '',
-        contentText: '',
-        sourceClosed: false,
+        title,
+        descriptionText: cleanText($(PROGRAMMER_INN_SELECTORS.detailDescription).text()),
+        contentText: cleanText($(PROGRAMMER_INN_SELECTORS.detailContent).text()),
+        budgetText: textOrUndefined($, $(PROGRAMMER_INN_SELECTORS.detailBudget).text()),
+        publishedText: textOrUndefined($, $(PROGRAMMER_INN_SELECTORS.detailPublished).text()),
+        tags: uniqueTags.length > 0 ? uniqueTags : undefined,
+        statusText: statusName,
+        // script 缺失时状态未知：以去 script 的 DOM 文本判断是否已关闭
+        sourceClosed: scriptPresent ? statusName !== '开放中' : domSaysClosed,
       };
     },
     normalize: (

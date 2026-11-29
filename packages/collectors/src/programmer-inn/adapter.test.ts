@@ -123,4 +123,38 @@ describe('ProgrammerInnAdapter', () => {
       expect(() => adapter.parseList(broken, LIST_URL)).toThrowError(AppError);
     });
   });
+
+  describe('parseDetail', () => {
+    it('解析开放中职位详情页的 DOM 字段与 inline script 状态', () => {
+      const detail = adapter.parseDetail(DETAIL_HTML, DETAIL_URL);
+
+      expect(detail.externalId).toBe('5af3107aa273');
+      expect(detail.url).toBe(DETAIL_URL);
+      expect(detail.title).toBe('人工智能-远程-1个月');
+      expect(detail.descriptionText).toContain('AI 编程 agent 的能力评测');
+      // cleanText 做 NFKC 规范化，全角标点输出为半角
+      expect(detail.descriptionText).toContain('按小时或按任务结算,具体面议');
+      expect(detail.contentText).toContain('人工智能-远程-1个月');
+      expect(detail.contentText).toContain('公司信息');
+      expect(detail.budgetText).toBe('¥1-6K/月');
+      expect(detail.publishedText).toBe('2026-11-27 14:59');
+      expect(detail.tags).toEqual(['远程', '5-10年经验']);
+      expect(detail.statusText).toBe('开放中');
+      expect(detail.sourceClosed).toBe(false);
+    });
+
+    it('inline script 缺失时容忍：状态未知、非关闭，标签回退到 DOM', () => {
+      const noScript = DETAIL_HTML.replace(/<script>[\s\S]*<\/script>/, '');
+      const detail = adapter.parseDetail(noScript, DETAIL_URL);
+
+      expect(detail.statusText).toBeUndefined();
+      expect(detail.sourceClosed).toBe(false);
+      expect(detail.tags).toEqual(['5-10年经验']);
+    });
+
+    it('详情页缺失标题时抛 PAGE_STRUCTURE_CHANGED', () => {
+      const noTitle = '<html><body><div class="contentArea"><div>正文</div></div></body></html>';
+      expect(() => adapter.parseDetail(noTitle, DETAIL_URL)).toThrowError(AppError);
+    });
+  });
 });
