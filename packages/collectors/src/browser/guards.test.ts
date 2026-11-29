@@ -52,6 +52,25 @@ describe('安全检测 guards（06 §2.3）', () => {
     }
   });
 
+  it('“获取验证码”按钮文本不触发误报（T-17：zbj 需求大厅的短信按钮）', () => {
+    const bodyText = '获取验证码 立即发布任务 网站定制开发';
+    expect(() => evaluateGuards({ ...BASE, bodyText })).not.toThrow();
+  });
+
+  it('“发送验证码”按钮文本不触发误报', () => {
+    const bodyText = '输入手机号 发送验证码 提交需求';
+    expect(() => evaluateGuards({ ...BASE, bodyText })).not.toThrow();
+  });
+
+  it('“请输入验证码”仍触发 CHALLENGE_DETECTED', () => {
+    try {
+      evaluateGuards({ ...BASE, bodyText: '请输入验证码完成安全校验' });
+      throw new Error('应当抛错');
+    } catch (error) {
+      expectCode(error, 'CHALLENGE_DETECTED', false);
+    }
+  });
+
   it('challengeSelectors 命中时抛 CHALLENGE_DETECTED', () => {
     try {
       evaluateGuards({ ...BASE, challengeSelectorHit: '.captcha-box' });
