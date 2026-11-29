@@ -36,7 +36,7 @@ function stripScripts(html: string): string {
 }
 
 // 平台显示已结束/已关闭/已下线的文案标记（script 缺失时的 DOM 兜底判断）
-const CLOSED_MARKERS = ['已结束', '已关闭', '已下线'] as const;
+const CLOSED_MARKERS_UNUSED = ['已结束', '已关闭', '已下线'] as const;
 
 function parseListItems($: cheerio.CheerioAPI, pageUrl: string): RawListItem[] {
   // 卡片内嵌公司链接是不合法 HTML，parse5 解析后发布时间所在 div.bottomArea
@@ -144,7 +144,7 @@ export function createProgrammerInnAdapter(): SourceAdapter {
       const uniqueTags = [...new Set(tags)];
       const scriptPresent = statusName !== undefined;
       const domText = stripScripts(html);
-      const domSaysClosed = CLOSED_MARKERS.some((marker) => domText.includes(marker));
+      const domSaysClosed = CLOSED_MARKERS_UNUSED.some((marker) => domText.includes(marker));
       return {
         externalId,
         url: pageUrl,

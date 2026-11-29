@@ -156,5 +156,24 @@ describe('ProgrammerInnAdapter', () => {
       const noTitle = '<html><body><div class="contentArea"><div>正文</div></div></body></html>';
       expect(() => adapter.parseDetail(noTitle, DETAIL_URL)).toThrowError(AppError);
     });
+
+    it('statusName 为已结束时 sourceClosed 为 true', () => {
+      const detail = adapter.parseDetail(DETAIL_CLOSED_HTML, DETAIL_URL);
+
+      expect(detail.statusText).toBe('已结束');
+      expect(detail.sourceClosed).toBe(true);
+    });
+
+    it('script 缺失且 DOM 含已结束标记时 sourceClosed 为 true', () => {
+      const noScript = DETAIL_CLOSED_HTML.replace(/<script>[\s\S]*<\/script>/, '');
+      const withMarker = noScript.replace(
+        '<div class="jobTitleArea">',
+        '<div class="jobTitleArea"><span>已结束</span>',
+      );
+      const detail = adapter.parseDetail(withMarker, DETAIL_URL);
+
+      expect(detail.statusText).toBeUndefined();
+      expect(detail.sourceClosed).toBe(true);
+    });
   });
 });
