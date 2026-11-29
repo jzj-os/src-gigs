@@ -37,3 +37,9 @@ export function formatMoneyRange(
     ? fallbackText
     : UNKNOWN_LABEL;
 }
+
+// 08-web.md §3.8：转化率等比值显示为一位小数的百分比
+export function formatRate(rate: number | null | undefined): string {
+  if (rate === null || rate === undefined) return '—';
+  return `${(rate * 100).toFixed(1)}%`;
+}

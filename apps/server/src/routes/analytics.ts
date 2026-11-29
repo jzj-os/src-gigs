@@ -13,7 +13,10 @@ export function registerAnalyticsRoutes(app: FastifyInstance, ctx: DomainCtx): v
     { schema: { querystring: AnalyticsQuerySchema } },
     async (req) => {
       const query = AnalyticsQuerySchema.parse(req.query);
-      const result = await getAnalytics(ctx.db, { now: new Date(), timeRangeDays: query.timeRange });
+      const result = await getAnalytics(ctx.db, {
+        now: new Date(),
+        timeRangeDays: query.timeRange,
+      });
       return apiSuccess(result);
     },
   );

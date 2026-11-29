@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router';
 
 import { LoginPage } from './features/auth/LoginPage';
+import { AnalyticsPage } from './features/analytics/AnalyticsPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { OpportunityListPage } from './features/opportunities/OpportunityListPage';
 import { NewOpportunityPage } from './features/opportunities/NewOpportunityPage';
@@ -20,6 +21,7 @@ export function AppRoutes(): React.JSX.Element {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/opportunities" element={<OpportunityListPage />} />
           <Route path="/opportunities/new" element={<NewOpportunityPage />} />
           <Route path="/opportunities/:id" element={<OpportunityDetailPage />} />

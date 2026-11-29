@@ -40,7 +40,12 @@ describe('summarizeAnalytics', () => {
     row({ status: 'accepted', execution: execution({}), estimatedHumanHours: 28 }),
     row({
       status: 'completed',
-      execution: execution({ contractCents: 100000, platformFeeCents: 10000, toolCostCents: 5000, actualHours: 20 }),
+      execution: execution({
+        contractCents: 100000,
+        platformFeeCents: 10000,
+        toolCostCents: 5000,
+        actualHours: 20,
+      }),
       estimatedHumanHours: 10,
     }),
     row({ category: 'automation' }),
@@ -105,7 +110,11 @@ describe('summarizeAnalytics', () => {
   it('缺估算工时或实际工时的接单商机不进偏差均值', () => {
     const result = summarizeAnalytics([
       row({ status: 'accepted', execution: execution({}), estimatedHumanHours: null }),
-      row({ status: 'accepted', execution: execution({ actualHours: null }), estimatedHumanHours: 10 }),
+      row({
+        status: 'accepted',
+        execution: execution({ actualHours: null }),
+        estimatedHumanHours: 10,
+      }),
     ]);
     expect(result.totals.avgHoursDeviation).toBeNull();
   });
