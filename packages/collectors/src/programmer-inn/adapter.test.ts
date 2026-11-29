@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { AppError } from '@os/core';
+
 import { createProgrammerInnAdapter } from './adapter';
 
 // T-13：以 fixtures/programmer_inn/sample-*.html（真实页面脱敏裁剪样例）为输入。
@@ -13,6 +15,7 @@ function readFixture(name: string): string {
 }
 
 const LIST_HTML = readFixture('sample-list.html');
+const LIST_PAGE2_HTML = readFixture('sample-list-page2.html');
 const DETAIL_HTML = readFixture('sample-detail-open.html');
 const DETAIL_CLOSED_HTML = readFixture('sample-detail-closed.html');
 const LIST_URL = 'https://job.proginn.com/job/';
@@ -62,6 +65,62 @@ describe('ProgrammerInnAdapter', () => {
       'not-a-url',
     ])('非职位 URL %s 返回 null', (url) => {
       expect(adapter.parseExternalId(url)).toBeNull();
+    });
+  });
+
+  describe('parseList', () => {
+    it('解析第 1 页列表项的外部 ID、链接、标题与预算文本', () => {
+      const items = adapter.parseList(LIST_HTML, LIST_URL);
+
+      expect(items).toHaveLength(3);
+      // cleanText 做 NFKC 规范化，全角￥输出为半角 ¥
+      expect(items[0]).toEqual({
+        externalId: '5af3107aa27b',
+        url: 'https://job.proginn.com/d/5af3107aa27b',
+        title: '运维',
+        budgetText: '¥6-12K/月',
+        publishedText: '11月28日',
+        tags: ['MySQL', 'SQLServer', 'Python', '5-10年经验', '1个月', '驻场', '昆明'],
+      });
+      expect(items[2]?.externalId).toBe('5af3107aa273');
+      expect(items[2]?.title).toBe('人工智能');
+      expect(items[2]?.budgetText).toBe('¥1-6K/月');
+      expect(items[2]?.publishedText).toBe('11月27日');
+    });
+
+    it('解析第 2 页列表项，卡片顺序与页面一致', () => {
+      const items = adapter.parseList(LIST_PAGE2_HTML, 'https://job.proginn.com/job/?page=2');
+
+      expect(items.map((item) => item.externalId)).toEqual([
+        '5af3107aa26e',
+        '5af3107aa26c',
+        '5af3107aa268',
+      ]);
+      expect(items[0]?.title).toBe('产品经理');
+      expect(items[0]?.budgetText).toBe('¥12-18K/月');
+      expect(items[0]?.publishedText).toBe('11月26日');
+    });
+
+    it('列表无卡片时抛 PAGE_STRUCTURE_CHANGED（不可重试）', () => {
+      const empty = '<html><body><div class="main"></div></body></html>';
+      try {
+        adapter.parseList(empty, LIST_URL);
+        throw new Error('应当抛错');
+      } catch (error) {
+        expect(error).toBeInstanceOf(AppError);
+        expect((error as AppError).code).toBe('PAGE_STRUCTURE_CHANGED');
+        expect((error as AppError).retryable).toBe(false);
+      }
+    });
+
+    it('超过一半的卡片缺少标题或外部 ID 时抛 PAGE_STRUCTURE_CHANGED', () => {
+      const broken = `
+      <html><body><div class="main">
+        <a class="cell"><span class="topArea"><span class="left">无链接卡片</span></span></a>
+        <a class="cell"><span class="topArea"><span class="left">另一张无链接卡片</span></span></a>
+        <a href="/d/5af3107aa27b" class="cell"><span class="topArea"><span class="left">正常卡片</span></span></a>
+      </div></body></html>`;
+      expect(() => adapter.parseList(broken, LIST_URL)).toThrowError(AppError);
     });
   });
 });

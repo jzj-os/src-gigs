@@ -1,5 +1,9 @@
-import type { NormalizedOpportunity } from '@os/shared';
+import * as cheerio from 'cheerio';
 
+import { AppError, cleanText } from '@os/core';
+
+import { PAGE_STRUCTURE_CHANGED } from '../codes';
+import type { NormalizedOpportunity } from '@os/shared';
 import type { RawDetail, RawListItem, SourceAdapter } from '../types';
 
 import { PROGRAMMER_INN_SELECTORS } from './selectors';
@@ -7,6 +11,73 @@ import { PROGRAMMER_INN_SELECTORS } from './selectors';
 // T-13：程序员客栈兼职招聘（job.proginn.com）Adapter。实现进行中。
 const JOB_URL_PATTERN =
   /^https?:\/\/job\.proginn\.com\/(?:d|job\/detail)\/([a-f0-9]{6,})(?:[/?#]|$)/;
+
+function textOrUndefined($: cheerio.CheerioAPI, text: string): string | undefined {
+  const cleaned = cleanText(text);
+  return cleaned === '' ? undefined : cleaned;
+}
+
+function parseListItems($: cheerio.CheerioAPI, pageUrl: string): RawListItem[] {
+  // 卡片内嵌公司链接是不合法 HTML，parse5 解析后发布时间所在 div.bottomArea
+  // 会移出卡片成为兄弟节点（内含一个空的 a.cell 尾片段），按 externalId 关联。
+  const publishedByExternalId = collectPublishedText($);
+  const byExternalId = new Map<string, RawListItem>();
+  $(PROGRAMMER_INN_SELECTORS.listItemCard).each((_, element) => {
+    const href = $(element).attr('href') ?? '';
+    const absoluteUrl = new URL(href, pageUrl).toString();
+    const externalId = JOB_URL_PATTERN.exec(absoluteUrl)?.[1];
+    if (externalId === undefined) return;
+    const tags = $(element)
+      .find(PROGRAMMER_INN_SELECTORS.listItemTag)
+      .map((_i, tag) => cleanText($(tag).text()))
+      .get()
+      .filter((tag) => tag !== '');
+    const merged = mergeCardFragment(byExternalId.get(externalId), {
+      externalId,
+      url: absoluteUrl,
+      title: cleanText($(element).find(PROGRAMMER_INN_SELECTORS.listItemTitle).text()),
+      budgetText: textOrUndefined(
+        $,
+        $(element).find(PROGRAMMER_INN_SELECTORS.listItemBudget).text(),
+      ),
+      publishedText: publishedByExternalId.get(externalId),
+      tags: tags.length > 0 ? tags : undefined,
+    });
+    byExternalId.set(externalId, merged);
+  });
+  return [...byExternalId.values()].filter((item) => item.title !== '');
+}
+
+function collectPublishedText($: cheerio.CheerioAPI): Map<string, string> {
+  const publishedByExternalId = new Map<string, string>();
+  $(PROGRAMMER_INN_SELECTORS.listItemBottomArea).each((_, area) => {
+    const href = $(area).find(PROGRAMMER_INN_SELECTORS.listItemCard).attr('href');
+    if (href === undefined) return;
+    const externalId = JOB_URL_PATTERN.exec(
+      new URL(href, 'https://job.proginn.com').toString(),
+    )?.[1];
+    const published = textOrUndefined(
+      $,
+      $(area).find(PROGRAMMER_INN_SELECTORS.listItemPublished).text(),
+    );
+    if (externalId !== undefined && published !== undefined) {
+      publishedByExternalId.set(externalId, published);
+    }
+  });
+  return publishedByExternalId;
+}
+
+function mergeCardFragment(existing: RawListItem | undefined, fragment: RawListItem): RawListItem {
+  if (existing === undefined) return fragment;
+  return {
+    externalId: existing.externalId,
+    url: existing.url,
+    title: existing.title !== '' ? existing.title : fragment.title,
+    budgetText: existing.budgetText ?? fragment.budgetText,
+    publishedText: existing.publishedText ?? fragment.publishedText,
+    tags: existing.tags ?? fragment.tags,
+  };
+}
 
 export function createProgrammerInnAdapter(): SourceAdapter {
   return {
@@ -20,7 +91,18 @@ export function createProgrammerInnAdapter(): SourceAdapter {
     sessionCheckUrl: 'https://job.proginn.com/job/',
     // 公开可匿名浏览：列表页含职位卡片即视为会话正常
     isLoggedIn: (html) => PROGRAMMER_INN_SELECTORS.listItemCardPattern.test(html),
-    parseList: (): RawListItem[] => [],
+    parseList: (html, pageUrl) => {
+      const $ = cheerio.load(html);
+      const items = parseListItems($, pageUrl);
+      const total = $(PROGRAMMER_INN_SELECTORS.listItemCard).length;
+      // 06 §3：返回 0 项，或超过一半的项缺少 externalId/title 时抛结构变化
+      if (items.length === 0 || items.length * 2 < total) {
+        throw new AppError(PAGE_STRUCTURE_CHANGED, '页面结构变化，需更新解析器', {
+          retryable: false,
+        });
+      }
+      return items;
+    },
     parseDetail: (_html: string, pageUrl: string): RawDetail => {
       return {
         externalId: '',
