@@ -137,3 +137,44 @@ describe('ZbjAdapter.parseList', () => {
     expect(() => zbjAdapter.parseList(broken, LIST_URL)).toThrowError(AppError);
   });
 });
+
+const DETAIL_URL = 'https://www.zbj.com/xq/cnnKaPYQ9IiMJVFp.html';
+
+describe('ZbjAdapter.parseDetail（招募金额布局）', () => {
+  // detail-1 对应的列表卡片：需要搭建一个公司网站（wzkf）
+  const detail = () => zbjAdapter.parseDetail(readFixture('sample-detail-zhaomu.html'), DETAIL_URL);
+
+  it('解析标题、描述、正文与外部 ID', () => {
+    expect(detail().externalId).toBe('cnnKaPYQ9IiMJVFp');
+    expect(detail().url).toBe(DETAIL_URL);
+    expect(detail().title).toBe('需要搭建一个公司网站');
+    expect(detail().descriptionText).toBe('简单模块方便平时更换图片和内容。');
+    expect(detail().contentText).toContain('简单模块方便平时更换图片和内容。');
+  });
+
+  it('解析招募金额、发布时间、招募截止日期与雇用时长', () => {
+    // 页面原文为全角"￥800元"，cleanText 的 NFKC 规范化为半角"¥800元"，语义不变
+    expect(detail().budgetText).toBe('¥800元');
+    expect(detail().publishedText).toBe('2023-11-13发布');
+    expect(detail().deadlineText).toBe('2023-11-30 00:00');
+    expect(detail().durationText).toBe('暂不确定');
+  });
+
+  it('付费方式与职位技能（逗号分隔）进 tags', () => {
+    expect(detail().tags).toEqual([
+      '招标-按时间付费',
+      '企业网站',
+      '内贸网站',
+      '展示型网站',
+      'PC+手机网站',
+      '中文网站',
+      '极简风格',
+      '不限',
+    ]);
+  });
+
+  it('状态标签为"进行中"时 statusText 为进行中且 sourceClosed 为 false', () => {
+    expect(detail().statusText).toBe('进行中');
+    expect(detail().sourceClosed).toBe(false);
+  });
+});

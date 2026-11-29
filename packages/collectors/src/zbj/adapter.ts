@@ -55,6 +55,87 @@ function parseList(html: string, pageUrl: string): RawListItem[] {
   return items;
 }
 
+// 详情页标签分隔（职位技能为逗号分隔列表）
+const TAG_SEPARATOR_PATTERN = /[,，]/;
+// 开放状态：状态标签非"进行中"（已选标/已结束等）视为平台已关闭
+const OPEN_STATUS = '进行中';
+
+// "招标·按项目付费"（详情页）与"招标-按项目付费"（列表页）统一为连字符形式
+function canonicalPayType(text: string): string {
+  return text.replace(/[·•]/g, '-');
+}
+
+// .base-info-row / .detail-info-item → key/value 映射
+function readKeyValuePairs(
+  $: cheerio.CheerioAPI,
+  container: string,
+  keySelector: string,
+  valueSelector: string,
+): Map<string, string> {
+  const pairs = new Map<string, string>();
+  $(container).each((_, element) => {
+    const key = cleanText($(element).find(keySelector).text());
+    const value = cleanText($(element).find(valueSelector).text());
+    if (key !== '') pairs.set(key, value);
+  });
+  return pairs;
+}
+
+function parseDetail(html: string, pageUrl: string): RawDetail {
+  const $ = cheerio.load(html);
+  const title = cleanText($(ZBJ_SELECTORS.detailTitle).text());
+  if (title === '') {
+    throw new AppError(PAGE_STRUCTURE_CHANGED, '猪八戒详情页缺少标题，需更新解析器', {
+      retryable: false,
+    });
+  }
+  const statusText = cleanText($(ZBJ_SELECTORS.detailStatus).first().text());
+  if (statusText === '') {
+    throw new AppError(PAGE_STRUCTURE_CHANGED, '猪八戒详情页缺少状态标签，需更新解析器', {
+      retryable: false,
+    });
+  }
+  const rows = readKeyValuePairs(
+    $,
+    ZBJ_SELECTORS.detailRows,
+    ZBJ_SELECTORS.rowTitle,
+    ZBJ_SELECTORS.rowValue,
+  );
+  const infoItems = readKeyValuePairs(
+    $,
+    ZBJ_SELECTORS.detailInfoItems,
+    ZBJ_SELECTORS.infoItemTitle,
+    ZBJ_SELECTORS.infoItemValue,
+  );
+  const description = rows.get('需求描述') ?? '';
+  const budget = rows.get('招募金额') ?? rows.get('预算金额');
+  const duration = infoItems.get('雇用时长');
+  const deadline = infoItems.get('招募截止日期');
+  const skills = (infoItems.get('职位技能') ?? '')
+    .split(TAG_SEPARATOR_PATTERN)
+    .map((skill) => skill.trim())
+    .filter((skill) => skill !== '');
+  const payTypeTexts = $(ZBJ_SELECTORS.detailPayType)
+    .map((_, element) => cleanText($(element).text()))
+    .get();
+  const payType = canonicalPayType(payTypeTexts[0] ?? '');
+  const publishedText = payTypeTexts[1] ?? '';
+  return {
+    externalId: zbjAdapter.parseExternalId(pageUrl) ?? '',
+    url: pageUrl,
+    title,
+    descriptionText: description,
+    contentText: cleanText($(ZBJ_SELECTORS.detailMain).text()),
+    budgetText: textOrUndefined(budget ?? ''),
+    durationText: textOrUndefined(duration ?? ''),
+    deadlineText: textOrUndefined(deadline ?? ''),
+    publishedText: textOrUndefined(publishedText),
+    tags: [...(payType === '' ? [] : [payType]), ...skills],
+    statusText,
+    sourceClosed: statusText !== OPEN_STATUS,
+  };
+}
+
 // T-17：猪八戒网 Adapter。按 TDD 循环逐个行为填充。
 export const zbjAdapter: SourceAdapter = {
   sourceCode: 'zbj',
@@ -66,9 +147,7 @@ export const zbjAdapter: SourceAdapter = {
   sessionCheckUrl: 'https://www.zbj.com/xq/wzkf/',
   isLoggedIn: (html: string): boolean => cheerio.load(html)(ZBJ_SELECTORS.listItem).length > 0,
   parseList,
-  parseDetail: (): RawDetail => {
-    throw new Error('未实现');
-  },
+  parseDetail,
   normalize: (): NormalizedOpportunity => {
     throw new Error('未实现');
   },
