@@ -11,7 +11,7 @@ import {
 
 import type { NormalizedOpportunity } from '@os/shared';
 import type { RawDetail, RawListItem, SourceAdapter } from '../types';
-import { PAGE_STRUCTURE_CHANGED } from '../codes';
+import { DETAIL_CLOSED, PAGE_STRUCTURE_CHANGED } from '../codes';
 import { ZBJ_SELECTORS } from './selectors';
 
 // 需求详情 URL：https://www.zbj.com/xq/<base62>.html（ID 至少 8 位，排除列表页与短路径）
@@ -92,6 +92,10 @@ function parseDetail(html: string, pageUrl: string): RawDetail {
   const $ = cheerio.load(html);
   const title = cleanText($(ZBJ_SELECTORS.detailTitle).text());
   if (title === '') {
+    // 平台把已关闭需求的详情替换为占位页（列表仍展示该条），按已关闭跳过
+    if (cleanText($('body').text()).includes('当前需求已关闭')) {
+      throw new AppError(DETAIL_CLOSED, '猪八戒需求已关闭，详情不可查看', { retryable: false });
+    }
     throw new AppError(PAGE_STRUCTURE_CHANGED, '猪八戒详情页缺少标题，需更新解析器', {
       retryable: false,
     });

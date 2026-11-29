@@ -230,6 +230,20 @@ describe('ZbjAdapter.parseDetail（关闭态与结构异常）', () => {
     </body></html>`;
     expect(() => zbjAdapter.parseDetail(noStatus, DETAIL_URL)).toThrowError(AppError);
   });
+
+  it('平台"需求已关闭"占位页抛 DETAIL_CLOSED（可跳过，非结构变化）', () => {
+    try {
+      zbjAdapter.parseDetail(
+        readFixture('sample-detail-closedpage.html'),
+        'https://www.zbj.com/xq/3IG3F9Viyp8PNGax.html',
+      );
+      throw new Error('应当抛错');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe('DETAIL_CLOSED');
+      expect((error as AppError).retryable).toBe(false);
+    }
+  });
 });
 
 const NOW = new Date('2026-11-28T04:00:00.000Z');

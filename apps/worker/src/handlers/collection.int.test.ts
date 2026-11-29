@@ -5,9 +5,10 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { CollectionPayload } from '@os/core';
-import { createLogger } from '@os/core';
+import { AppError, createLogger } from '@os/core';
 import {
   createBrowserManager,
+  DETAIL_CLOSED,
   registerAdapter,
   startTestSite,
   type BrowserManager,
@@ -123,6 +124,59 @@ describe('collection handler（集成）', () => {
       expect(task.itemsCreated).toBe(1);
       const source = await harness.db.source.findUniqueOrThrow({ where: { code: 'test_site' } });
       expect(source.pausedReason).toBeNull();
+    },
+  );
+
+  it(
+    '详情为"需求已关闭"占位页（DETAIL_CLOSED）：跳过该条，任务成功不中止',
+    { timeout: 60_000 },
+    async () => {
+      // T-17 偏离设计：zbj 把已关闭需求详情替换为占位页（列表仍展示），按跳过处理
+      registerAdapter({
+        sourceCode: 'closed_site',
+        allowedHosts: ['127.0.0.1'],
+        loginUrl: `${site.url}/login`,
+        loginUrlPattern: /\/login(?:[/?#]|$)/,
+        challengeSelectors: [],
+        sessionCheckUrl: `${site.url}/session`,
+        isLoggedIn: () => true,
+        parseList: () => [
+          {
+            externalId: '9001',
+            url: `${site.url}/items/9001`,
+            title: '列表里可见但详情已关闭的条目',
+          },
+        ],
+        parseDetail: () => {
+          throw new AppError(DETAIL_CLOSED, '需求已关闭', { retryable: false });
+        },
+        normalize: () => {
+          throw new Error('不应走到 normalize');
+        },
+        parseExternalId: () => null,
+      });
+      await harness.db.source.create({
+        data: {
+          code: 'closed_site',
+          name: '已关闭样例来源',
+          enabled: true,
+          config: SourceConfigSchema.parse({
+            listUrls: [`${site.url}/list`],
+            minIntervalMs: 3000,
+          }),
+        },
+      });
+
+      await handle(payload({ sourceCode: 'closed_site' }));
+
+      const task = await latestTask();
+      expect(task.status).toBe('succeeded');
+      expect(task.detailFailed).toBe(0);
+      expect(task.itemsSkipped).toBe(1);
+      expect(task.itemsCreated).toBe(0);
+      const source = await harness.db.source.findUniqueOrThrow({ where: { code: 'closed_site' } });
+      expect(source.pausedReason).toBeNull();
+      expect(source.consecutiveFailures).toBe(0);
     },
   );
 
@@ -294,35 +348,39 @@ describe('collection handler（集成）', () => {
     expect(await harness.db.collectionTask.findMany()).toHaveLength(0);
   });
 
-  it('headedCollection=true 时以有头模式打开浏览器，默认仍为无头', async () => {
-    // 设计扩展（T-17 验证结论）：猪八戒风控对 headless 指纹必拦，允许按来源配置有头采集
-    const calls: Array<Record<string, unknown>> = [];
-    const spyManager: BrowserManager = {
-      ...manager,
-      withContext: (code, options, fn) => {
-        calls.push({ headed: options.headed });
-        return manager.withContext(code, options, fn);
-      },
-    };
-    const spyHandle = createCollectionHandler({ ...deps, browserManager: spyManager });
+  it(
+    'headedCollection=true 时以有头模式打开浏览器，默认仍为无头',
+    { timeout: 60_000 },
+    async () => {
+      // 设计扩展（T-17 验证结论）：猪八戒风控对 headless 指纹必拦，允许按来源配置有头采集
+      const calls: Array<Record<string, unknown>> = [];
+      const spyManager: BrowserManager = {
+        ...manager,
+        withContext: (code, options, fn) => {
+          calls.push({ headed: options.headed });
+          return manager.withContext(code, options, fn);
+        },
+      };
+      const spyHandle = createCollectionHandler({ ...deps, browserManager: spyManager });
 
-    const setConfig = (config: Record<string, unknown>): Promise<unknown> =>
-      harness.db.source.update({
-        where: { code: 'test_site' },
-        data: { config: SourceConfigSchema.parse(config) },
+      const setConfig = (config: Record<string, unknown>): Promise<unknown> =>
+        harness.db.source.update({
+          where: { code: 'test_site' },
+          data: { config: SourceConfigSchema.parse(config) },
+        });
+
+      await setConfig({
+        listUrls: [`${site.url}/list`],
+        minIntervalMs: 3000,
+        maxPagesPerRun: 30,
+        headedCollection: true,
       });
+      await spyHandle(payload());
+      expect(calls[calls.length - 1]?.['headed']).toBe(true);
 
-    await setConfig({
-      listUrls: [`${site.url}/list`],
-      minIntervalMs: 3000,
-      maxPagesPerRun: 30,
-      headedCollection: true,
-    });
-    await spyHandle(payload());
-    expect(calls[calls.length - 1]?.['headed']).toBe(true);
-
-    await setConfig({ listUrls: [`${site.url}/list`], minIntervalMs: 3000, maxPagesPerRun: 30 });
-    await spyHandle(payload());
-    expect(calls[calls.length - 1]?.['headed']).toBe(false);
-  });
+      await setConfig({ listUrls: [`${site.url}/list`], minIntervalMs: 3000, maxPagesPerRun: 30 });
+      await spyHandle(payload());
+      expect(calls[calls.length - 1]?.['headed']).toBe(false);
+    },
+  );
 });
