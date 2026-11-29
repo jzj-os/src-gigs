@@ -8,6 +8,7 @@ import { ScoreBadge } from '../../components/ScoreBadge';
 import { BudgetText, Money } from '../../components/Money';
 import { RelativeTime } from '../../components/RelativeTime';
 import { CATEGORY_LABELS, STATUS_LABELS, sourceLabel } from '../../utils/labels';
+import { formatFullTime } from '../../utils/time';
 
 export interface TableActions {
   onAnalyze: (id: string) => void;
@@ -47,6 +48,13 @@ export function OpportunityTable({
             <div className="text-xs text-red-500">已排除：{item.prefilterReason}</div>
           )}
         </div>
+      ),
+    },
+    {
+      key: 'createdAt',
+      header: '创建时间',
+      render: (item) => (
+        <span className="text-xs text-neutral-500">{formatFullTime(item.createdAt)}</span>
       ),
     },
     {

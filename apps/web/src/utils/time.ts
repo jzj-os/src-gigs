@@ -21,8 +21,7 @@ function formatDateString(date: Date | string): string {
   return formatAbsoluteTime(date).slice(0, 'YYYY-MM-DD'.length);
 }
 
-export function formatAbsoluteTime(date: Date | string | null): string {
-  if (date === null) return DASH;
+function formatToParts(date: Date | string, withSeconds: boolean): string {
   const formatter = new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'Asia/Shanghai',
     year: 'numeric',
@@ -30,12 +29,25 @@ export function formatAbsoluteTime(date: Date | string | null): string {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    ...(withSeconds ? { second: '2-digit' as const } : {}),
     hour12: false,
   });
   const parts = formatter.formatToParts(new Date(date));
   const get = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((part) => part.type === type)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
+  const seconds = withSeconds ? `:${get('second')}` : '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}${seconds}`;
+}
+
+export function formatAbsoluteTime(date: Date | string | null): string {
+  if (date === null) return DASH;
+  return formatToParts(date, false);
+}
+
+// 商机创建时间等需要精确到秒的场景（Asia/Shanghai）
+export function formatFullTime(date: Date | string | null): string {
+  if (date === null) return DASH;
+  return formatToParts(date, true);
 }
 
 // 08-web.md §3.5/§3.6：耗时显示——秒以内"n 秒"，分钟以内"n 分 m 秒"，否则"n 小时 m 分"
