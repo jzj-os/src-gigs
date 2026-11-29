@@ -38,11 +38,10 @@ export async function seedDatabase(db: Db): Promise<void> {
 const isDirectRun = process.argv[1]?.replace(/\\/g, '/').endsWith('prisma/seed.ts');
 
 if (isDirectRun) {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    console.error('缺少 DATABASE_URL');
-    process.exit(1);
-  }
+  // 与 prisma.config.ts 的 datasource 默认值一致：未设置 DATABASE_URL 时落到本地默认库，
+  // 保证 README 的从零启动步骤（pnpm db:migrate → pnpm db:seed）无需额外环境变量。
+  const databaseUrl =
+    process.env.DATABASE_URL ?? 'postgresql://order_scout:change_me@127.0.0.1:5432/order_scout';
   const db = createDb(databaseUrl);
   seedDatabase(db)
     .then(() => {

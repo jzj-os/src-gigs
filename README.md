@@ -1,0 +1,97 @@
+# Order Scout
+
+面向个人的接单决策工具：聚合外包/兼职平台的商机，用 LLM 分析与评分，辅助"要不要接、报多少价"的决策，并在交付后复盘实际收益。不做自动投标、自动报价、自动接单。
+
+设计与实施细节见 `docs/design/`（从 `docs/design/README.md` 读起），研发规则见 `AGENTS.md`。
+
+## 环境要求
+
+- **Node.js ≥ 22**、**pnpm**（`corepack enable` 或 `npm i -g pnpm`）
+- **PostgreSQL 15 或 17**，监听 `127.0.0.1:5432`
+  - macOS 本地安装即可，不需要 Docker：`brew install postgresql@15 && brew services start postgresql@15`
+  - 需要与设计版本一致时用仓库自带的 `docker-compose.yml`（`postgres:17`，端口只绑 `127.0.0.1`）：`docker compose up -d`
+- Playwright 浏览器：`pnpm --filter @os/web exec playwright install chromium`。国内网络下载慢时可用镜像：
+  `PLAYWRIGHT_DOWNLOAD_HOST=https://npmmirror.com/mirrors/playwright pnpm --filter @os/web exec playwright install chromium`
+
+## 从零启动
+
+```bash
+# 1. 创建角色和两个库（dev 用 order_scout，测试用 order_scout_test）
+psql postgres -c "CREATE ROLE order_scout LOGIN PASSWORD 'change_me';"
+psql postgres -c "CREATE DATABASE order_scout OWNER order_scout;"
+psql postgres -c "CREATE DATABASE order_scout_test OWNER order_scout;"
+# 用 docker compose 时，initdb 脚本已自动建 order_scout_test，可跳过最后一步
+
+# 2. 安装依赖并生成 Prisma Client
+pnpm install
+pnpm generate
+
+# 3. 迁移两个库，写入种子数据（偏好、评分策略、来源）
+pnpm db:migrate
+pnpm db:migrate:test
+pnpm db:seed
+
+# 4. 复制 .env.example 为 .env 并填写（见下文"环境变量"）
+cp .env.example .env
+
+# 5. 启动 server + worker + web（Web 在 http://127.0.0.1:5174）
+pnpm dev
+```
+
+登录密码取 `.env` 里的 `ADMIN_PASSWORD`。E2E/本地调试可设 `LLM_FAKE=true` 用 FakeLlm，不需要真实模型。
+
+## 日常命令
+
+| 命令 | 作用 |
+| --- | --- |
+| `pnpm dev` | 同时启动 server（3100）、worker、web（5174） |
+| `pnpm check` | lint + typecheck + 全部 vitest（提交前必跑） |
+| `pnpm test` | 单元 + 集成测试 |
+| `pnpm test:unit` / `pnpm test:int` | 只跑单元 / 只跑集成（需测试库已迁移） |
+| `pnpm test:e2e` | Playwright E2E（自动拉起 server + web，`LLM_FAKE=true`） |
+| `pnpm test:coverage` | 带覆盖率阈值的测试 |
+| `pnpm db:migrate` / `pnpm db:migrate:test` | 迁移 dev / 测试库 |
+| `pnpm db:seed` | 写入种子数据（可重复执行） |
+| `pnpm db:up` | 启动 docker-compose 里的 Postgres |
+| `pnpm cli …` | 采集 CLI（见下文） |
+| `pnpm try "<需求文本>"` | 手动跑一次真实 LLM 分析（需配置 LLM 环境变量，不进 CI） |
+
+## 来源登录（浏览器采集的前置步骤）
+
+平台采集依赖已登录的浏览器 profile。用 CLI 交互式登录，Cookie 只存在本地 profile，不进日志和代码：
+
+```bash
+pnpm cli source:login programmer_inn   # 或 zbj（猪八戒网）
+pnpm cli source:capture <code> <url>   # 保存脱敏页面 Fixture 到 fixtures/
+pnpm cli source:collect <code>         # 前台执行一次真实采集并打印统计
+```
+
+## 环境变量
+
+全部变量与默认值见 `.env.example`，逐项说明见 `docs/design/01-architecture.md` §4。必需项：`DATABASE_URL`、`ADMIN_PASSWORD`（≥ 12 位）、`COOKIE_SECRET`（≥ 32 字节）；LLM 相关（`LLM_BASE_URL`、`LLM_MODEL_ID`、`LLM_API_KEY` 等）不填则无法自动分析，`LLM_FAKE=true` 可用假模型代替。运行时的业务参数（目标时薪、权重、阈值）在 Web 设置页修改，不走环境变量。
+
+## Webhook
+
+对外集成接口与事件投递（签名验证、payload 示例、接收方实现指引）见 `docs/WEBHOOK.md`。
+
+## 目录结构
+
+```text
+apps/
+├── server/        # Fastify API + 托管 Web 构建产物
+├── web/           # React SPA（商机、来源、任务中心、设置、收益统计）
+└── worker/        # 采集/分析/通知 worker + 采集 CLI
+packages/
+├── core/          # 领域模型、评分、Prisma、队列封装
+├── shared/        # Zod schema（API、配置、LLM 输出）
+├── collectors/    # 来源 Adapter（Playwright 采集）
+└── skills/        # LLM Skills 提示词
+docs/              # PRD、概要设计、分模块设计、WEBHOOK
+fixtures/          # 脱敏的页面 Fixture（来源 Adapter 的测试输入）
+```
+
+## 当前实现状态
+
+`docs/design/09-tasks.md` 的 T-01 ~ T-21 已全部实现：领域模型与状态机、评分引擎、Agent 分析闭环、手动录入、E2E、Web 各页面（含收益统计）、定时与维护、集成 API 与 Webhook、README 收尾。
+
+**T-13（程序员客栈）与 T-17（猪八戒网）的平台 Adapter 未实现**：需要负责人先用 `pnpm cli source:login` / `source:capture` 提供真实登录态与脱敏 Fixture，之后按 06-collector.md 补 `parseList` / `parseDetail` / `isLoggedIn` / `parseExternalId` / `normalize`。当前可用的来源只有手动录入。

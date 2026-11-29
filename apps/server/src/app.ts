@@ -14,6 +14,7 @@ import { apiError } from '@os/shared';
 import { registerAuthHook } from './plugins/auth-hook';
 import { registerErrorHandler } from './plugins/error-handler';
 import { registerAuthRoutes } from './routes/auth';
+import { registerAnalyticsRoutes } from './routes/analytics';
 import { registerDashboardRoutes } from './routes/dashboard';
 import { registerOpportunityActionRoutes } from './routes/opportunity-actions';
 import { registerOpportunityRoutes } from './routes/opportunities';
@@ -54,6 +55,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerTaskRoutes(app, domainCtx(deps));
   registerIntegrationRoutes(app, domainCtx(deps));
   registerDashboardRoutes(app, domainCtx(deps), deps.config);
+  registerAnalyticsRoutes(app, domainCtx(deps));
   registerStaticAndSpa(app);
 
   return app;

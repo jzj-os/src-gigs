@@ -206,7 +206,7 @@ async function duplicateOfInfo(
 }
 
 // 04 §8：hoursDeviation 的基准取"接单前最近一次 Score"的 humanHours
-async function estimatedHumanHoursBeforeAccept(
+export async function estimatedHumanHoursBeforeAccept(
   db: Db,
   opportunityId: string,
 ): Promise<number | null> {

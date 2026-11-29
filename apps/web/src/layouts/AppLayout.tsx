@@ -7,6 +7,7 @@ import { GlobalAlertBar } from '../components/GlobalAlertBar';
 // 08-web.md §2：左侧固定导航（宽屏）+ 顶部全局提示条
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard' },
+  { to: '/analytics', label: '收益统计' },
   { to: '/opportunities', label: '商机' },
   { to: '/sources', label: '来源管理' },
   { to: '/tasks', label: '任务中心' },
