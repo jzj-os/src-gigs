@@ -231,3 +231,77 @@ describe('ZbjAdapter.parseDetail（关闭态与结构异常）', () => {
     expect(() => zbjAdapter.parseDetail(noStatus, DETAIL_URL)).toThrowError(AppError);
   });
 });
+
+const NOW = new Date('2026-11-28T04:00:00.000Z');
+
+describe('ZbjAdapter.normalize', () => {
+  // 详情优先：招募金额布局详情 + 对应列表卡片
+  const zhaomuDetail = () =>
+    zbjAdapter.parseDetail(readFixture('sample-detail-zhaomu.html'), DETAIL_URL);
+  const listFirst = () =>
+    zbjAdapter.parseList(readFixture('sample-list.html'), LIST_URL)[0] ?? null;
+
+  it('预算、发布时间、截止日期解析为结构化字段（详情优先）', () => {
+    const normalized = zbjAdapter.normalize(listFirst(), zhaomuDetail(), NOW);
+
+    expect(normalized.externalId).toBe('cnnKaPYQ9IiMJVFp');
+    expect(normalized.sourceUrl).toBe(DETAIL_URL);
+    expect(normalized.title).toBe('需要搭建一个公司网站');
+    expect(normalized.description).toBe('简单模块方便平时更换图片和内容。');
+    expect(normalized.budgetMinCents).toBe(80000);
+    expect(normalized.budgetMaxCents).toBe(80000);
+    expect(normalized.budgetText).toBe('¥800元');
+    expect(normalized.publishedAt).toEqual(new Date('2023-11-12T16:00:00.000Z'));
+    expect(normalized.deadlineAt).toEqual(new Date('2023-11-29T16:00:00.000Z'));
+    expect(normalized.sourceClosed).toBe(false);
+  });
+
+  it('tags 合并列表与详情并去重（付费方式两处写法统一）', () => {
+    const normalized = zbjAdapter.normalize(listFirst(), zhaomuDetail(), NOW);
+
+    expect(normalized.tags).toEqual([
+      '招标-按时间付费',
+      '企业网站',
+      '内贸网站',
+      '展示型网站',
+      'pc+手机网站',
+      '中文网站',
+      '极简风格',
+      '不限',
+    ]);
+  });
+
+  it('详情页缺预算与发布时间时回退到列表卡片字段', () => {
+    const detail = zhaomuDetail();
+    const fallback = {
+      ...detail,
+      budgetText: undefined,
+      publishedText: undefined,
+      deadlineText: undefined,
+    };
+    const normalized = zbjAdapter.normalize(listFirst(), fallback, NOW);
+
+    // 回退后仍走预算解析："800元" → 80000 分
+    expect(normalized.budgetMinCents).toBe(80000);
+    expect(normalized.budgetMaxCents).toBe(80000);
+    expect(normalized.budgetText).toBe('800元');
+    expect(normalized.publishedAt).toEqual(new Date('2023-11-12T16:00:00.000Z'));
+    expect(normalized.deadlineAt).toBeNull();
+  });
+
+  it('"待服务商报价"的预算 min/max 为 null 且保留原文', () => {
+    const detail = zhaomuDetail();
+    const normalized = zbjAdapter.normalize(null, { ...detail, budgetText: '待服务商报价' }, NOW);
+
+    expect(normalized.budgetMinCents).toBeNull();
+    expect(normalized.budgetMaxCents).toBeNull();
+    expect(normalized.budgetText).toBe('待服务商报价');
+  });
+
+  it('list 为 null 时也能标准化（手动录入链接场景）', () => {
+    const normalized = zbjAdapter.normalize(null, zhaomuDetail(), NOW);
+
+    expect(normalized.externalId).toBe('cnnKaPYQ9IiMJVFp');
+    expect(normalized.tags.length).toBeGreaterThan(0);
+  });
+});

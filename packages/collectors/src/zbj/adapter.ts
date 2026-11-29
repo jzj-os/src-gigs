@@ -1,6 +1,13 @@
 import * as cheerio from 'cheerio';
 
-import { AppError, cleanText } from '@os/core';
+import {
+  AppError,
+  cleanText,
+  normalizeTags,
+  parseBudget,
+  parseChineseDate,
+  parseDuration,
+} from '@os/core';
 
 import type { NormalizedOpportunity } from '@os/shared';
 import type { RawDetail, RawListItem, SourceAdapter } from '../types';
@@ -137,6 +144,31 @@ function parseDetail(html: string, pageUrl: string): RawDetail {
   };
 }
 
+// 预算/发布时间取详情优先、列表兜底；"发布"后缀由 parseChineseDate 无法解析，先剥掉
+function normalize(list: RawListItem | null, detail: RawDetail, now: Date): NormalizedOpportunity {
+  const budgetText = detail.budgetText ?? list?.budgetText;
+  const budget = budgetText === undefined ? null : parseBudget(budgetText);
+  const publishedText = detail.publishedText ?? list?.publishedText;
+  const publishedAt =
+    publishedText === undefined ? null : parseChineseDate(publishedText.replace(/发布$/, ''), now);
+  return {
+    externalId: detail.externalId,
+    sourceUrl: detail.url,
+    title: detail.title,
+    description: detail.descriptionText,
+    detailText: detail.contentText,
+    budgetMinCents: budget?.minCents ?? null,
+    budgetMaxCents: budget?.maxCents ?? null,
+    budgetText: budgetText ?? budget?.text ?? null,
+    durationDays: detail.durationText === undefined ? null : parseDuration(detail.durationText),
+    publishedAt,
+    deadlineAt:
+      detail.deadlineText === undefined ? null : parseChineseDate(detail.deadlineText, now),
+    tags: normalizeTags([...(list?.tags ?? []), ...(detail.tags ?? [])]),
+    sourceClosed: detail.sourceClosed,
+  };
+}
+
 // T-17：猪八戒网 Adapter。按 TDD 循环逐个行为填充。
 export const zbjAdapter: SourceAdapter = {
   sourceCode: 'zbj',
@@ -149,8 +181,6 @@ export const zbjAdapter: SourceAdapter = {
   isLoggedIn: (html: string): boolean => cheerio.load(html)(ZBJ_SELECTORS.listItem).length > 0,
   parseList,
   parseDetail,
-  normalize: (): NormalizedOpportunity => {
-    throw new Error('未实现');
-  },
+  normalize,
   parseExternalId: (url: string): string | null => DETAIL_URL_PATTERN.exec(url)?.[1] ?? null,
 };
