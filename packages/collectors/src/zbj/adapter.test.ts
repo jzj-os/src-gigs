@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { AppError } from '@os/core';
+
 import { zbjAdapter } from './adapter';
 
 // 06 §3：zbj Adapter 用脱敏采样 Fixture 离线测试（真实页面裁剪，手机号/邮箱已替换为 ***）。
@@ -110,5 +112,28 @@ describe('ZbjAdapter.parseList', () => {
   it('状态文本含进行中与已完结两种', () => {
     const statuses = items().map((item) => item.statusText);
     expect(statuses).toEqual(['进行中', '进行中', '进行中', '已完结', '已完结', '进行中']);
+  });
+
+  it('页面无卡片时抛 PAGE_STRUCTURE_CHANGED（不可重试）', () => {
+    try {
+      zbjAdapter.parseList('<html><body></body></html>', LIST_URL);
+      throw new Error('应当抛错');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe('PAGE_STRUCTURE_CHANGED');
+      expect((error as AppError).retryable).toBe(false);
+    }
+  });
+
+  it('超过一半的卡片缺 externalId 或标题时抛 PAGE_STRUCTURE_CHANGED', () => {
+    const broken = `
+    <html><body>
+      <div class="card-item-single"><span class="task-names">无链接的卡片</span></div>
+      <div class="card-item-single"><a href="https://www.zbj.com/xq/other.html">非需求链接</a></div>
+      <div class="card-item-single">
+        <a href="https://www.zbj.com/xq/vthtaJmwfDc3wW2L.html"><span class="task-names">正常卡片</span></a>
+      </div>
+    </body></html>`;
+    expect(() => zbjAdapter.parseList(broken, LIST_URL)).toThrowError(AppError);
   });
 });
