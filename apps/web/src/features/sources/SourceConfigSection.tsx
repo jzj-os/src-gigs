@@ -30,7 +30,7 @@ export function SourceConfigSection({
     setError(null);
   }, [source.code, source.config]);
 
-  function update(key: keyof SourceConfigFormValues, value: string): void {
+  function update(key: keyof SourceConfigFormValues, value: string | boolean): void {
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
@@ -97,6 +97,14 @@ export function SourceConfigSection({
               />
             </label>
           </div>
+          <label className="flex items-center gap-2 text-sm text-neutral-600">
+            <input
+              type="checkbox"
+              checked={values.headedCollection}
+              onChange={(e) => update('headedCollection', e.target.checked)}
+            />
+            有头采集（弹窗浏览器窗口；猪八戒等风控平台需要）
+          </label>
           {error !== null && <p className="text-sm text-red-600">{error}</p>}
           {saved && <p className="text-sm text-green-700">已保存</p>}
           <button

@@ -15,6 +15,7 @@ describe('configToFormValues', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '8000',
       scheduleCron: '0 9,13,18 * * *',
+      headedCollection: false,
     });
   });
 
@@ -24,6 +25,11 @@ describe('configToFormValues', () => {
       listUrls: ['https://a.com/1', 'https://b.com/2'],
     });
     expect(values.listUrlsText).toBe('https://a.com/1\nhttps://b.com/2');
+  });
+
+  it('headedCollection 透传到表单值', () => {
+    const values = configToFormValues({ ...SourceConfigSchema.parse({}), headedCollection: true });
+    expect(values.headedCollection).toBe(true);
   });
 });
 
@@ -35,6 +41,7 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '10',
       minIntervalMs: '5000',
       scheduleCron: '0 8 * * *',
+      headedCollection: false,
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -44,8 +51,22 @@ describe('formValuesToConfig', () => {
         maxPagesPerRun: 10,
         minIntervalMs: 5000,
         scheduleCron: '0 8 * * *',
+        headedCollection: false,
       });
     }
+  });
+
+  it('headedCollection=true 写入配置', () => {
+    const result = formValuesToConfig({
+      listUrlsText: '',
+      maxItemsPerRun: '20',
+      maxPagesPerRun: '30',
+      minIntervalMs: '8000',
+      scheduleCron: '',
+      headedCollection: true,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.config.headedCollection).toBe(true);
   });
 
   it('非法 URL 返回 ok:false 与中文错误信息', () => {
@@ -55,20 +76,21 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '8000',
       scheduleCron: '0 9,13,18 * * *',
+      headedCollection: false,
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.message).toContain('列表页链接');
   });
 
   it('数字字段非正整数返回 ok:false', () => {
-    const values = {
+    const result = formValuesToConfig({
       listUrlsText: '',
       maxItemsPerRun: 'abc',
       maxPagesPerRun: '30',
       minIntervalMs: '8000',
       scheduleCron: '',
-    };
-    const result = formValuesToConfig(values);
+      headedCollection: false,
+    });
     expect(result.ok).toBe(false);
   });
 
@@ -79,6 +101,7 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '1000',
       scheduleCron: '',
+      headedCollection: false,
     });
     expect(result.ok).toBe(false);
   });
@@ -90,6 +113,7 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '8000',
       scheduleCron: '',
+      headedCollection: false,
     });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.config.scheduleCron).toBe('0 9,13,18 * * *');
