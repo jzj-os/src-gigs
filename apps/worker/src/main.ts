@@ -14,7 +14,7 @@ import {
 } from '@os/core';
 import { createFakeLlm } from '@os/core/testing';
 
-import { createBrowserManager } from '@os/collectors';
+import { createBrowserManager, registerBuiltinAdapters } from '@os/collectors';
 
 import { startHeartbeat } from './heartbeat';
 import { createAnalysisHandler } from './handlers/analysis';
@@ -50,6 +50,8 @@ function defaultHandlers(
   log: ReturnType<typeof createLogger>,
   config: ReturnType<typeof loadConfig>,
 ): WorkerHandlers {
+  // 06 §3：启动时注册真实平台 Adapter（幂等，覆盖式注册）
+  registerBuiltinAdapters();
   const browserManager = createBrowserManager({ profileDir: config.browserProfileDir });
   const llm = createLlmClient(config);
   const agent: ScoutAgentService = createScoutAgent({

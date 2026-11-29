@@ -9,13 +9,12 @@ export interface SourceUrlMatch {
 }
 
 // 每个来源一个正则，第一个捕获组为外部 ID。
-// 程序员客栈与猪八戒的真实订单 URL 结构未验证（PRD §9），
-// 以下是宽松占位规则，等负责人提供 Fixture 后校正。
+// T-13/T-17 已用真实平台 URL 校正：
+// - 客栈接单侧现为 job.proginn.com 兼职招聘，详情 /d/<hex> 或 /job/detail/<hex>
+// - 猪八戒需求大厅详情 /xq/<base62>.html
 export const SOURCE_URL_PATTERNS: Readonly<Record<KnownSourceCode, RegExp>> = {
-  // TODO(T-13): 用 source:capture 保存的真实 URL 校正（当前：proginn 域名路径含数字 ID）
-  programmer_inn: /proginn\.[^/\s]+\/(?:[^?\s]*\/)?(\d{3,})(?:[/?#]|$)/,
-  // TODO(T-17): 用 source:capture 保存的真实 URL 校正（当前：zbj.com 路径含数字 ID）
-  zbj: /^https?:\/\/(?:[^/\s]+\.)?zbj\.com\/(?:[^?\s]*\/)?(\d{4,})/,
+  programmer_inn: /^https?:\/\/job\.proginn\.com\/(?:d|job\/detail)\/([a-f0-9]{6,})(?:[/?#]|$)/,
+  zbj: /^https?:\/\/(?:[^/\s]+\.)?zbj\.com\/xq\/([A-Za-z0-9]{8,})\.html/,
 };
 
 const KNOWN_SOURCES: readonly KnownSourceCode[] = ['programmer_inn', 'zbj'];
