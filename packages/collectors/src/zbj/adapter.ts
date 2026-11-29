@@ -1,6 +1,9 @@
+import * as cheerio from 'cheerio';
+
 import type { NormalizedOpportunity } from '@os/shared';
 
 import type { RawDetail, SourceAdapter } from '../types';
+import { ZBJ_SELECTORS } from './selectors';
 
 // 需求详情 URL：https://www.zbj.com/xq/<base62>.html（至少 8 位，排除列表页与短路径）
 const DETAIL_URL_PATTERN = /^https?:\/\/(?:[^/\s]+\.)?zbj\.com\/xq\/([A-Za-z0-9]{8,})\.html/;
@@ -14,7 +17,7 @@ export const zbjAdapter: SourceAdapter = {
   loginUrlPattern: /account\.zbj\.com\/login(?:[/?#]|$)/,
   challengeSelectors: [],
   sessionCheckUrl: 'https://www.zbj.com/xq/wzkf/',
-  isLoggedIn: () => false,
+  isLoggedIn: (html: string): boolean => cheerio.load(html)(ZBJ_SELECTORS.listItem).length > 0,
   parseList: () => [],
   parseDetail: (): RawDetail => {
     throw new Error('未实现');

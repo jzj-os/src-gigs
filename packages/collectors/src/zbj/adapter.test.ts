@@ -1,6 +1,12 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { zbjAdapter } from './adapter';
+
+// 06 §3：zbj Adapter 用脱敏采样 Fixture 离线测试（真实页面裁剪，手机号/邮箱已替换为 ***）。
+const FIXTURES_DIR = path.resolve(import.meta.dirname, '../../../../fixtures/zbj');
+const readFixture = (name: string): string => readFileSync(path.join(FIXTURES_DIR, name), 'utf8');
 
 describe('ZbjAdapter 元信息', () => {
   it('来源码、白名单、登录页与会话检查配置', () => {
@@ -40,5 +46,18 @@ describe('ZbjAdapter.parseExternalId', () => {
     '不是链接',
   ])('非本站需求 URL %s 返回 null', (url) => {
     expect(zbjAdapter.parseExternalId(url)).toBeNull();
+  });
+});
+
+describe('ZbjAdapter.isLoggedIn', () => {
+  it('需求大厅页面含需求卡片时返回 true（匿名可浏览）', () => {
+    expect(zbjAdapter.isLoggedIn(readFixture('sample-list.html'))).toBe(true);
+  });
+
+  it('页面无需求卡片（被风控拦截或结构变化）时返回 false', () => {
+    expect(
+      zbjAdapter.isLoggedIn('<html><body><div class="error-page">访问异常</div></body></html>'),
+    ).toBe(false);
+    expect(zbjAdapter.isLoggedIn('<html><body></body></html>')).toBe(false);
   });
 });
