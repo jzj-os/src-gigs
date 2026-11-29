@@ -204,7 +204,7 @@ describe('ProgrammerInnAdapter', () => {
         DETAIL_URL,
       );
       const listItem = adapter.parseList(LIST_HTML, LIST_URL)[0];
-      const normalized = adapter.normalize(listItem, detail, NOW);
+      const normalized = adapter.normalize(listItem ?? null, detail, NOW);
 
       // 列表发布时间"11月28日"无年份，按 now（上海时区）补当前年份
       expect(normalized.publishedAt).toEqual(new Date('2026-11-27T16:00:00.000Z'));
@@ -214,7 +214,7 @@ describe('ProgrammerInnAdapter', () => {
     it('标签合并列表与详情并标准化（小写、去重）', () => {
       const listItem = adapter.parseList(LIST_HTML, LIST_URL)[0];
       const detail = adapter.parseDetail(DETAIL_HTML, DETAIL_URL);
-      const normalized = adapter.normalize(listItem, detail, NOW);
+      const normalized = adapter.normalize(listItem ?? null, detail, NOW);
 
       expect(normalized.tags).toEqual([
         'mysql',

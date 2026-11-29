@@ -10,12 +10,12 @@ import {
 } from '@os/core';
 
 import { PAGE_STRUCTURE_CHANGED } from '../codes';
-import type { NormalizedOpportunity } from '@os/shared';
-import type { RawDetail, RawListItem, SourceAdapter } from '../types';
+import type { RawListItem, SourceAdapter } from '../types';
 
 import { PROGRAMMER_INN_SELECTORS } from './selectors';
 
-// T-13：程序员客栈兼职招聘（job.proginn.com）Adapter。实现进行中。
+// T-13：程序员客栈兼职招聘（job.proginn.com）Adapter。
+// 站点公开可匿名访问（原接单需求大厅已下线）；纯 HTML→数据，导航与限速由采集流程负责。
 const JOB_URL_PATTERN =
   /^https?:\/\/job\.proginn\.com\/(?:d|job\/detail)\/([a-f0-9]{6,})(?:[/?#]|$)/;
 
