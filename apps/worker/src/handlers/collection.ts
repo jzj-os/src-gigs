@@ -125,7 +125,7 @@ async function runCollection(
   await deps.browserManager.withContext(
     sourceCode,
     {
-      headed: false,
+      headed: config.headedCollection,
       rateLimit: {
         minIntervalMs: config.minIntervalMs,
         maxPagesPerRun: config.maxPagesPerRun,

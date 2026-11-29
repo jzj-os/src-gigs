@@ -293,4 +293,36 @@ describe('collection handler（集成）', () => {
     await handle(payload({ trigger: 'schedule' }));
     expect(await harness.db.collectionTask.findMany()).toHaveLength(0);
   });
+
+  it('headedCollection=true 时以有头模式打开浏览器，默认仍为无头', async () => {
+    // 设计扩展（T-17 验证结论）：猪八戒风控对 headless 指纹必拦，允许按来源配置有头采集
+    const calls: Array<Record<string, unknown>> = [];
+    const spyManager: BrowserManager = {
+      ...manager,
+      withContext: (code, options, fn) => {
+        calls.push({ headed: options.headed });
+        return manager.withContext(code, options, fn);
+      },
+    };
+    const spyHandle = createCollectionHandler({ ...deps, browserManager: spyManager });
+
+    const setConfig = (config: Record<string, unknown>): Promise<unknown> =>
+      harness.db.source.update({
+        where: { code: 'test_site' },
+        data: { config: SourceConfigSchema.parse(config) },
+      });
+
+    await setConfig({
+      listUrls: [`${site.url}/list`],
+      minIntervalMs: 3000,
+      maxPagesPerRun: 30,
+      headedCollection: true,
+    });
+    await spyHandle(payload());
+    expect(calls[calls.length - 1]?.['headed']).toBe(true);
+
+    await setConfig({ listUrls: [`${site.url}/list`], minIntervalMs: 3000, maxPagesPerRun: 30 });
+    await spyHandle(payload());
+    expect(calls[calls.length - 1]?.['headed']).toBe(false);
+  });
 });

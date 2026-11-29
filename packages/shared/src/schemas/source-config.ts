@@ -8,6 +8,9 @@ export const SourceConfigSchema = z.object({
   maxPagesPerRun: z.number().int().min(1).max(100).default(30),
   minIntervalMs: z.number().int().min(3000).default(8000),
   scheduleCron: z.string().default('0 9,13,18 * * *'),
+  // 设计扩展（T-17 验证结论）：猪八戒风控对 headless 指纹必拦，
+  // 允许按来源配置有头采集；默认仍为无头。
+  headedCollection: z.boolean().default(false),
 });
 
 export type SourceConfig = z.infer<typeof SourceConfigSchema>;
