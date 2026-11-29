@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatAbsoluteTime, formatDurationMs, formatFullTime, formatRelativeTime } from './time';
+import { formatAbsoluteTime, formatDurationMs, formatRelativeTime } from './time';
 
 const NOW = new Date('2026-11-29T12:00:00+08:00');
 
@@ -31,16 +31,6 @@ describe('formatAbsoluteTime', () => {
 
   it('null 显示 —', () => {
     expect(formatAbsoluteTime(null)).toBe('—');
-  });
-});
-
-describe('formatFullTime', () => {
-  it('精确到秒（YYYY-MM-DD HH:mm:ss，Asia/Shanghai）', () => {
-    expect(formatFullTime(new Date('2026-11-29T04:00:05Z'))).toBe('2026-11-29 12:00:05');
-  });
-
-  it('null 显示 —', () => {
-    expect(formatFullTime(null)).toBe('—');
   });
 });
 

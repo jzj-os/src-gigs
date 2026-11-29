@@ -8,7 +8,7 @@ import { ScoreBadge } from '../../components/ScoreBadge';
 import { BudgetText, Money } from '../../components/Money';
 import { RelativeTime } from '../../components/RelativeTime';
 import { CATEGORY_LABELS, STATUS_LABELS, sourceLabel } from '../../utils/labels';
-import { formatFullTime } from '../../utils/time';
+import { formatAbsoluteTime } from '../../utils/time';
 
 export interface TableActions {
   onAnalyze: (id: string) => void;
@@ -51,10 +51,10 @@ export function OpportunityTable({
       ),
     },
     {
-      key: 'createdAt',
-      header: '创建时间',
+      key: 'publishedAt',
+      header: '发布时间',
       render: (item) => (
-        <span className="text-xs text-neutral-500">{formatFullTime(item.createdAt)}</span>
+        <span className="text-xs text-neutral-500">{formatAbsoluteTime(item.publishedAt)}</span>
       ),
     },
     {
