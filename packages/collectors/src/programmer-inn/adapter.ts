@@ -1,6 +1,13 @@
 import * as cheerio from 'cheerio';
 
-import { AppError, cleanText } from '@os/core';
+import {
+  AppError,
+  cleanText,
+  normalizeTags,
+  parseBudget,
+  parseChineseDate,
+  parseDuration,
+} from '@os/core';
 
 import { PAGE_STRUCTURE_CHANGED } from '../codes';
 import type { NormalizedOpportunity } from '@os/shared';
@@ -36,7 +43,23 @@ function stripScripts(html: string): string {
 }
 
 // 平台显示已结束/已关闭/已下线的文案标记（script 缺失时的 DOM 兜底判断）
-const CLOSED_MARKERS_UNUSED = ['已结束', '已关闭', '已下线'] as const;
+const CLOSED_MARKERS = ['已结束', '已关闭', '已下线'] as const;
+
+// 列表标签里"1个月/30天/2周"形态的工期标签
+const LIST_DURATION_PATTERN = /^(\d+)\s*(个月|周|星期|月|天|日)$/;
+
+// 列表发布时间"11月28日"无年份，转成 parseChineseDate 支持的"11-28"补年
+const CN_MONTH_DAY_PATTERN = /^(\d{1,2})月(\d{1,2})日$/;
+
+function listDurationText(list: RawListItem | null): string | undefined {
+  return list?.tags?.find((tag) => LIST_DURATION_PATTERN.test(tag));
+}
+
+function parsePublishedText(text: string, now: Date): Date | null {
+  const monthDay = CN_MONTH_DAY_PATTERN.exec(text);
+  const normalized = monthDay === null ? text : `${monthDay[1]}-${monthDay[2] ?? ''}`;
+  return parseChineseDate(normalized, now);
+}
 
 function parseListItems($: cheerio.CheerioAPI, pageUrl: string): RawListItem[] {
   // 卡片内嵌公司链接是不合法 HTML，parse5 解析后发布时间所在 div.bottomArea
@@ -144,7 +167,7 @@ export function createProgrammerInnAdapter(): SourceAdapter {
       const uniqueTags = [...new Set(tags)];
       const scriptPresent = statusName !== undefined;
       const domText = stripScripts(html);
-      const domSaysClosed = CLOSED_MARKERS_UNUSED.some((marker) => domText.includes(marker));
+      const domSaysClosed = CLOSED_MARKERS.some((marker) => domText.includes(marker));
       return {
         externalId,
         url: pageUrl,
@@ -159,24 +182,24 @@ export function createProgrammerInnAdapter(): SourceAdapter {
         sourceClosed: scriptPresent ? statusName !== '开放中' : domSaysClosed,
       };
     },
-    normalize: (
-      _list: RawListItem | null,
-      detail: RawDetail,
-      _now: Date,
-    ): NormalizedOpportunity => {
+    normalize: (list, detail, now) => {
+      const budgetText = detail.budgetText ?? list?.budgetText;
+      const budget = budgetText === undefined ? null : parseBudget(budgetText);
+      const durationText = detail.durationText ?? listDurationText(list);
+      const publishedText = detail.publishedText ?? list?.publishedText;
       return {
         externalId: detail.externalId,
         sourceUrl: detail.url,
         title: detail.title,
         description: detail.descriptionText,
         detailText: detail.contentText,
-        budgetMinCents: null,
-        budgetMaxCents: null,
-        budgetText: null,
-        durationDays: null,
-        publishedAt: null,
+        budgetMinCents: budget?.minCents ?? null,
+        budgetMaxCents: budget?.maxCents ?? null,
+        budgetText: budgetText ?? budget?.text ?? null,
+        durationDays: durationText === undefined ? null : parseDuration(durationText),
+        publishedAt: publishedText === undefined ? null : parsePublishedText(publishedText, now),
         deadlineAt: null,
-        tags: [],
+        tags: normalizeTags([...(list?.tags ?? []), ...(detail.tags ?? [])]),
         sourceClosed: detail.sourceClosed,
       };
     },

@@ -176,4 +176,75 @@ describe('ProgrammerInnAdapter', () => {
       expect(detail.sourceClosed).toBe(true);
     });
   });
+
+  describe('normalize', () => {
+    it('详情页字段解析为结构化字段：预算、发布时间、描述', () => {
+      const detail = adapter.parseDetail(DETAIL_HTML, DETAIL_URL);
+      const normalized = adapter.normalize(null, detail, NOW);
+
+      expect(normalized.externalId).toBe('5af3107aa273');
+      expect(normalized.sourceUrl).toBe(DETAIL_URL);
+      expect(normalized.title).toBe('人工智能-远程-1个月');
+      expect(normalized.description).toContain('AI 编程 agent 的能力评测');
+      expect(normalized.detailText).toContain('公司信息');
+      // ￥1-6K/月 为月薪区间（兼职职位），存入 budgetMin/MaxCents
+      expect(normalized.budgetMinCents).toBe(100000);
+      expect(normalized.budgetMaxCents).toBe(600000);
+      expect(normalized.budgetText).toBe('¥1-6K/月');
+      expect(normalized.durationDays).toBeNull();
+      expect(normalized.publishedAt).toEqual(new Date('2026-11-27T06:59:00.000Z'));
+      expect(normalized.deadlineAt).toBeNull();
+      expect(normalized.tags).toEqual(['远程', '5-10年经验']);
+      expect(normalized.sourceClosed).toBe(false);
+    });
+
+    it('详情缺字段时以列表项兜底：发布时间与工期标签', () => {
+      const detail = adapter.parseDetail(
+        DETAIL_HTML.replace(/<div class="publishTime"><span>[^<]*<\/span><\/div>/, ''),
+        DETAIL_URL,
+      );
+      const listItem = adapter.parseList(LIST_HTML, LIST_URL)[0];
+      const normalized = adapter.normalize(listItem, detail, NOW);
+
+      // 列表发布时间"11月28日"无年份，按 now（上海时区）补当前年份
+      expect(normalized.publishedAt).toEqual(new Date('2026-11-27T16:00:00.000Z'));
+      expect(normalized.durationDays).toBe(30);
+    });
+
+    it('标签合并列表与详情并标准化（小写、去重）', () => {
+      const listItem = adapter.parseList(LIST_HTML, LIST_URL)[0];
+      const detail = adapter.parseDetail(DETAIL_HTML, DETAIL_URL);
+      const normalized = adapter.normalize(listItem, detail, NOW);
+
+      expect(normalized.tags).toEqual([
+        'mysql',
+        'sqlserver',
+        'python',
+        '5-10年经验',
+        '1个月',
+        '驻场',
+        '昆明',
+        '远程',
+      ]);
+    });
+
+    it('预算面议或缺失时 min/max 为 null，预算文本保留', () => {
+      const detail = adapter.parseDetail(
+        DETAIL_HTML.replace(/<div class="jobPrice">[^<]*<\/div>/, ''),
+        DETAIL_URL,
+      );
+      const normalized = adapter.normalize(null, detail, NOW);
+
+      expect(normalized.budgetMinCents).toBeNull();
+      expect(normalized.budgetMaxCents).toBeNull();
+      expect(normalized.budgetText).toBeNull();
+    });
+
+    it('已结束职位 normalize 后 sourceClosed 为 true', () => {
+      const detail = adapter.parseDetail(DETAIL_CLOSED_HTML, DETAIL_URL);
+      const normalized = adapter.normalize(null, detail, NOW);
+
+      expect(normalized.sourceClosed).toBe(true);
+    });
+  });
 });
