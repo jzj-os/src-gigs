@@ -1,9 +1,45 @@
-import type { RawDetail, SourceAdapter } from '../types';
+import * as cheerio from 'cheerio';
+
+import { AppError, cleanText } from '@os/core';
+
+import { PAGE_STRUCTURE_CHANGED } from '../codes';
+import type { RawDetail, RawListItem, SourceAdapter } from '../types';
 
 import { ZBJ_JIANZHI_SELECTORS } from './selectors';
 
 // 岗位详情 URL：https://jianzhi.zbj.com/gangwei/<数字id>.html
 const GANGWEI_URL_PATTERN = /^https?:\/\/jianzhi\.zbj\.com\/gangwei\/(\d+)\.html/;
+
+function textOrUndefined(text: string): string | undefined {
+  const cleaned = cleanText(text);
+  return cleaned === '' ? undefined : cleaned;
+}
+
+// 列表页有大量 Element Plus 隐藏 DOM 与 <style>，文本只从卡片选择器范围内取
+function parseListItems($: cheerio.CheerioAPI, pageUrl: string): RawListItem[] {
+  const items: RawListItem[] = [];
+  $(ZBJ_JIANZHI_SELECTORS.listItemCard).each((_, element) => {
+    const card = $(element);
+    const href = card.find(ZBJ_JIANZHI_SELECTORS.listItemTitle).attr('href') ?? '';
+    const absoluteUrl = new URL(href, pageUrl).toString();
+    const externalId = GANGWEI_URL_PATTERN.exec(absoluteUrl)?.[1];
+    const title = cleanText(card.find(ZBJ_JIANZHI_SELECTORS.listItemTitle).text());
+    if (externalId === undefined || title === '') return;
+    const tags = card
+      .find(ZBJ_JIANZHI_SELECTORS.listItemTag)
+      .map((_i, tag) => cleanText($(tag).text()))
+      .get()
+      .filter((tag) => tag !== '');
+    items.push({
+      externalId,
+      url: absoluteUrl,
+      title,
+      budgetText: textOrUndefined(card.find(ZBJ_JIANZHI_SELECTORS.listItemSalary).text()),
+      tags: tags.length > 0 ? tags : undefined,
+    });
+  });
+  return items;
+}
 
 // 八戒兼职（jianzhi.zbj.com）Adapter 脚手架：行为按红→绿循环逐步填充。
 export function createZbjJianzhiAdapter(): SourceAdapter {
@@ -18,7 +54,18 @@ export function createZbjJianzhiAdapter(): SourceAdapter {
     sessionCheckUrl: 'https://jianzhi.zbj.com/search.html?keyword=AI',
     // 公开可匿名浏览：列表页含职位卡片即视为会话正常
     isLoggedIn: (html) => ZBJ_JIANZHI_SELECTORS.listItemCardPattern.test(html),
-    parseList: () => [],
+    parseList: (html, pageUrl) => {
+      const $ = cheerio.load(html);
+      const items = parseListItems($, pageUrl);
+      const total = $(ZBJ_JIANZHI_SELECTORS.listItemCard).length;
+      // 06 §3：返回 0 项，或超过一半的项缺少 externalId/title 时抛结构变化
+      if (items.length === 0 || items.length * 2 < total) {
+        throw new AppError(PAGE_STRUCTURE_CHANGED, '页面结构变化，需更新解析器', {
+          retryable: false,
+        });
+      }
+      return items;
+    },
     parseDetail: (_html, pageUrl) => {
       const empty: RawDetail = {
         externalId: '',
