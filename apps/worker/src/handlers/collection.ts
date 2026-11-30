@@ -255,9 +255,9 @@ async function collectListChain(
       stats.pagesVisited += 1;
       const pageItems = adapter.parseList(page.html, page.url);
       items.push(...pageItems);
-      const allKnown =
-        pageItems.length > 0 && pageItems.every((item) => knownIds.has(item.externalId));
-      consecutiveKnownPages = allKnown ? consecutiveKnownPages + 1 : 0;
+      // 空页与全已知页同样计入连续无新增（深页码常返回空列表，不应重置计数）
+      const hasNew = pageItems.some((item) => !knownIds.has(item.externalId));
+      consecutiveKnownPages = hasNew ? 0 : consecutiveKnownPages + 1;
       if (consecutiveKnownPages >= EARLY_STOP_KNOWN_PAGES) {
         return true;
       }
