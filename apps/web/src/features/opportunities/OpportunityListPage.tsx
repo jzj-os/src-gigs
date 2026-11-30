@@ -8,6 +8,7 @@ import { StatusChangeDialog } from '../../components/StatusChangeDialog';
 import type { OpportunityListItemDTO } from '../../api/opportunities';
 import { filtersToSearchParams, parseFilters, toApiQuery } from './list-filters';
 import type { OpportunityFilters } from './list-filters';
+import { activeTabKey, findTab, OPPORTUNITY_TABS } from './opportunity-tabs';
 import { FilterBar, PAGE_SIZES } from './FilterBar';
 import { OpportunityTable } from './OpportunityTable';
 import type { OpportunityStatus } from '@os/shared';
@@ -56,6 +57,8 @@ export function OpportunityListPage(): React.JSX.Element {
   }
   const { items, total } = opportunities.data ?? { items: [], total: 0 };
   const pageCount = Math.max(1, Math.ceil(total / filters.pageSize));
+  const activeKey = activeTabKey(filters.source);
+  const activeTab = activeKey === null ? null : findTab(activeKey);
 
   return (
     <div className="space-y-3">
@@ -67,6 +70,26 @@ export function OpportunityListPage(): React.JSX.Element {
         >
           手动录入
         </Link>
+      </div>
+      <div className="flex items-center gap-1 border-b border-neutral-200">
+        {OPPORTUNITY_TABS.map((tab) => {
+          const active = activeKey === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => applyFilters({ ...filters, source: tab.sources, page: 1 })}
+              className={`rounded-t border-b-2 px-3 py-1.5 text-sm ${
+                active
+                  ? 'border-blue-600 font-medium text-blue-600'
+                  : 'border-transparent text-neutral-500 hover:text-neutral-700'
+              }`}
+            >
+              {tab.label}
+              {tab.pending && <span className="ml-1 text-xs text-neutral-400">（待接入）</span>}
+            </button>
+          );
+        })}
       </div>
       <input
         type="search"
@@ -135,14 +158,20 @@ export function OpportunityListPage(): React.JSX.Element {
       </div>
       {items.length === 0 && (
         <EmptyState
-          hint="没有符合条件的商机。去来源管理启用采集，或手动录入。"
+          hint={
+            activeTab?.pending === true
+              ? '八戒兼职频道（jianzhi.zbj.com）采集尚未接入，接入后这里会自动出现数据。'
+              : '没有符合条件的商机。去来源管理启用采集，或手动录入。'
+          }
           action={
-            <Link
-              to="/opportunities/new"
-              className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
-            >
-              手动录入
-            </Link>
+            activeTab?.pending === true ? undefined : (
+              <Link
+                to="/opportunities/new"
+                className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+              >
+                手动录入
+              </Link>
+            )
           }
         />
       )}
