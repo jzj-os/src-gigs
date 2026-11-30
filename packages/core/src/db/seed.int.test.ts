@@ -17,12 +17,12 @@ describe('种子数据（集成）', () => {
     await db.$disconnect();
   });
 
-  it('首次执行写入三个来源和默认设置', async () => {
+  it('首次执行写入两个来源和默认设置', async () => {
     await seedDatabase(db);
 
     const sources = await db.source.findMany({ orderBy: { code: 'asc' } });
-    expect(sources.map((s) => s.code)).toEqual(['manual', 'programmer_inn', 'zbj']);
-    expect(sources.map((s) => s.enabled)).toEqual([true, false, false]);
+    expect(sources.map((s) => s.code)).toEqual(['manual', 'programmer_inn']);
+    expect(sources.map((s) => s.enabled)).toEqual([true, false]);
     for (const source of sources) {
       expect(() => SourceConfigSchema.parse(source.config)).not.toThrow();
     }

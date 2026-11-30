@@ -12,7 +12,6 @@ import {
 import type { RawListItem, SafeContext, SourceAdapter } from '@os/collectors';
 import {
   ADAPTER_NOT_FOUND,
-  DETAIL_CLOSED,
   PAGE_LIMIT_REACHED_CODE,
   PAUSING_ERROR_CODES,
   SESSION_EXPIRED,
@@ -269,12 +268,6 @@ async function collectDetails(
       }
       if (isPausingError(error)) {
         throw error;
-      }
-      // T-17 偏离设计：平台已关闭需求的详情占位页，按跳过处理（不算失败）
-      if (error instanceof AppError && error.code === DETAIL_CLOSED) {
-        stats.itemsSkipped += 1;
-        deps.log.info({ sourceCode, url: item.url }, 'collection: 详情已关闭，跳过');
-        continue;
       }
       stats.detailFailed += 1;
       deps.log.warn({ sourceCode, url: item.url }, 'collection: 单条详情失败');

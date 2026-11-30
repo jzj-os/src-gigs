@@ -1,6 +1,7 @@
 // 商机列表聚合 tab：按来源区分任务类型（用户需求 2026-11-29）。
-// 客栈任务 = programmer_inn 兼职/职位；八戒开发 = zbj 需求大厅；
+// 客栈任务 = programmer_inn 兼职/职位；
 // 八戒兼职 = jianzhi.zbj.com（采集尚未接入，pending）。
+// 八戒开发（zbj 需求大厅）已放弃并删除（2026-11-30）。
 export interface OpportunityTab {
   readonly key: string;
   readonly label: string;
@@ -11,7 +12,6 @@ export interface OpportunityTab {
 export const OPPORTUNITY_TABS: readonly OpportunityTab[] = [
   { key: 'all', label: '全部', sources: [], pending: false },
   { key: 'proginn', label: '客栈任务', sources: ['programmer_inn'], pending: false },
-  { key: 'zbj-dev', label: '八戒开发', sources: ['zbj'], pending: false },
   { key: 'zbj-jianzhi', label: '八戒兼职', sources: ['zbj_jianzhi'], pending: true },
 ];
 

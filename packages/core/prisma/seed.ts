@@ -6,16 +6,14 @@ import { createDb } from '../src/db/index.js';
 export async function seedDatabase(db: Db): Promise<void> {
   const sourceConfig = SourceConfigSchema.parse({});
 
-  // T-13/T-17：真实平台列表页 URL（需求大厅/兼职招聘的分类列表）。
+  // T-13：真实平台列表页 URL（兼职招聘列表）。
   // 新建来源时带入；已存在的来源不覆盖（负责人可在来源管理页修改）。
   const listUrls: Record<string, string[]> = {
     programmer_inn: ['https://job.proginn.com/job/'],
-    zbj: ['https://www.zbj.com/xq/wzkf/', 'https://www.zbj.com/xq/rjkf/'],
   };
 
   const sources = [
     { code: 'programmer_inn', name: '程序员客栈', enabled: false },
-    { code: 'zbj', name: '猪八戒网', enabled: false },
     { code: 'manual', name: '手动录入', enabled: true },
   ] as const;
 

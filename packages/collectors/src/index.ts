@@ -24,18 +24,15 @@ export {
   hostOf,
 } from './browser/guards';
 export { PAGE_LIMIT_REACHED as PAGE_LIMIT_REACHED_CODE } from './browser/rate-limit';
-export { DETAIL_CLOSED, PAGE_STRUCTURE_CHANGED, PAUSING_ERROR_CODES } from './codes';
+export { PAGE_STRUCTURE_CHANGED, PAUSING_ERROR_CODES } from './codes';
 export { startTestSite, type TestSite, type TestSiteState } from './test-site/server';
 export { createTestSiteAdapter, TEST_SITE_SELECTORS } from './test-site/adapter';
 import { createProgrammerInnAdapter } from './programmer-inn/adapter';
-import { zbjAdapter } from './zbj/adapter';
 
 export { createProgrammerInnAdapter } from './programmer-inn/adapter';
-export { zbjAdapter } from './zbj/adapter';
 
 // 06-collector.md §3：真实平台 Adapter 注册。worker 与 CLI 启动时调用一次；
 // test_site 只在测试中使用，不进这里。
 export function registerBuiltinAdapters(): void {
   registerAdapter(createProgrammerInnAdapter());
-  registerAdapter(zbjAdapter);
 }
