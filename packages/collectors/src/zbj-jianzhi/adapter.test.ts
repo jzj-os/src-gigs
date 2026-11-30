@@ -15,7 +15,10 @@ function readFixture(name: string): string {
 }
 
 const LIST_HTML = readFixture('sample-list.html');
+const DETAIL_OPEN_HTML = readFixture('sample-detail-open.html');
+const DETAIL_HOURLY_HTML = readFixture('sample-detail-hourly.html');
 const LIST_URL = 'https://jianzhi.zbj.com/search.html?keyword=AI';
+const DETAIL_URL = 'https://jianzhi.zbj.com/gangwei/105065.html';
 
 const adapter = createZbjJianzhiAdapter();
 
@@ -104,6 +107,61 @@ describe('ZbjJianzhiAdapter', () => {
         <div class="job-card"><div class="job-title-wrap"><a class="job-title" href="https://jianzhi.zbj.com/gangwei/105065.html">正常卡片</a></div><div class="job-salary">800元<span class="unit">/天</span></div></div>
       </div></body></html>`;
       expect(() => adapter.parseList(broken, LIST_URL)).toThrowError(AppError);
+    });
+  });
+
+  describe('parseDetail', () => {
+    it('解析详情页的标题、描述、正文、薪资与标签', () => {
+      const detail = adapter.parseDetail(DETAIL_OPEN_HTML, DETAIL_URL);
+
+      expect(detail.externalId).toBe('105065');
+      expect(detail.url).toBe(DETAIL_URL);
+      expect(detail.title).toBe('AI编程零基础可做/需成年/有电脑');
+      expect(detail.descriptionText).toContain('【报名须知】');
+      expect(detail.descriptionText).toContain('AI编程外包项目爆单');
+      expect(detail.contentText).toContain(detail.title);
+      expect(detail.contentText).toContain('工作日期');
+      expect(detail.contentText).toContain('招聘者信息');
+      expect(detail.contentText).toContain('阜阳凌昕网络技术有限公司');
+      expect(detail.budgetText).toBe('800元/天');
+      expect(detail.tags).toEqual(['时间自由', '无需经验', '日结兼职', '新手必做']);
+      expect(detail.sourceClosed).toBe(false);
+    });
+
+    it('解析时薪（/其他 单位）详情页的薪资与标签', () => {
+      const detail = adapter.parseDetail(
+        DETAIL_HOURLY_HTML,
+        'https://jianzhi.zbj.com/gangwei/105004.html',
+      );
+
+      expect(detail.externalId).toBe('105004');
+      // cleanText 做 NFKC 规范化，全角逗号输出为半角
+      expect(detail.title).toBe('兼职漫剧/技能变现赚收益,需电脑,必须成年');
+      expect(detail.budgetText).toBe('800-2800元/其他');
+      expect(detail.tags).toEqual(['在家学视频制作', '无要求', '设计创作']);
+    });
+
+    it('详情页缺失标题时抛 PAGE_STRUCTURE_CHANGED', () => {
+      const noTitle =
+        '<html><body><div class="main-content"><div class="price-section"><span class="price">100元</span></div></div></body></html>';
+      try {
+        adapter.parseDetail(noTitle, DETAIL_URL);
+        throw new Error('应当抛错');
+      } catch (error) {
+        expect(error).toBeInstanceOf(AppError);
+        expect((error as AppError).code).toBe('PAGE_STRUCTURE_CHANGED');
+        expect((error as AppError).retryable).toBe(false);
+      }
+    });
+
+    it('DOM 含已结束/已关闭标记时 sourceClosed 为 true', () => {
+      const closedHtml = DETAIL_OPEN_HTML.replace(
+        '<h1 data-v-5c343364="" class="position-title">',
+        '<h1 data-v-5c343364="" class="position-title"><span>已结束</span>',
+      );
+      const detail = adapter.parseDetail(closedHtml, DETAIL_URL);
+
+      expect(detail.sourceClosed).toBe(true);
     });
 
     it('解析结果不混入筛选器、计数等其他区域的文本', () => {
