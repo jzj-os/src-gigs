@@ -11,6 +11,7 @@ import {
   registerAdapter,
   startTestSite,
   type BrowserManager,
+  type SourceAdapter,
   type TestSite,
 } from '@os/collectors';
 import { createDomainHarness, type DomainHarness } from '@os/core/testing';
@@ -329,4 +330,154 @@ describe('collection handler（集成）', () => {
       expect(calls[calls.length - 1]?.['headed']).toBe(false);
     },
   );
+
+  function createPagedAdapter(): SourceAdapter {
+    // 页面 p1..p4，每页两条：p{N}-a / p{N}-b；p4 无下一页
+    const pageItems = (page: number) =>
+      ['a', 'b'].map((suffix) => {
+        const id = `p${page}-${suffix}`;
+        return {
+          externalId: id,
+          url: `${site.url}/items/${id}`,
+          title: `新条目 ${id}`,
+          budgetText: '1000元',
+        };
+      });
+    return {
+      sourceCode: 'paged_site',
+      allowedHosts: ['127.0.0.1'],
+      loginUrl: `${site.url}/login`,
+      loginUrlPattern: /\/login(?:\/?#]|$)/,
+      challengeSelectors: [],
+      sessionCheckUrl: `${site.url}/session`,
+      isLoggedIn: () => true,
+      parseList: (html: string, pageUrl: string) => {
+        const page = Number(new URL(pageUrl).searchParams.get('page') ?? '1');
+        return pageItems(page);
+      },
+      parseDetail: (html: string, pageUrl: string) => {
+        const id = new URL(pageUrl).searchParams.get('lastid') ?? 'x';
+        return {
+          externalId: id,
+          url: pageUrl,
+          title: `详情 ${id}`,
+          descriptionText: '详情描述',
+          contentText: '详情正文',
+          budgetText: '1000元',
+          sourceClosed: false,
+        };
+      },
+      normalize: (list) => ({
+        externalId: list?.externalId ?? 'x',
+        sourceUrl: list?.url ?? `${site.url}/`,
+        title: list?.title ?? '未知',
+        description: list?.title ?? '未知',
+        detailText: '详情正文',
+        budgetMinCents: 100000,
+        budgetMaxCents: 100000,
+        budgetText: '1000元',
+        durationDays: null,
+        publishedAt: null,
+        deadlineAt: null,
+        tags: [],
+        sourceClosed: false,
+      }),
+      parseExternalId: () => null,
+      parseNextPageUrl: (html: string, pageUrl: string) => {
+        const url = new URL(pageUrl);
+        const page = Number(url.searchParams.get('page') ?? '1');
+        if (page >= 4) return null;
+        url.searchParams.set('page', String(page + 1));
+        return url.toString();
+      },
+    };
+  }
+
+  it('翻页跟随：采集全部页，已知条目跳详情、新条目入库', { timeout: 60_000 }, async () => {
+    // 设计扩展（增量采集）：parseNextPageUrl 存在时逐页跟随
+    registerAdapter(createPagedAdapter());
+    await harness.db.source.create({
+      data: {
+        code: 'paged_site',
+        name: '翻页样例来源',
+        enabled: true,
+        config: SourceConfigSchema.parse({
+          listUrls: [`${site.url}/paged?page=1`],
+          minIntervalMs: 3000,
+          maxItemsPerRun: 50,
+          maxPagesPerRun: 30,
+        }),
+      },
+    });
+    // 预置 p1 两条为已入库（走 lastSeen 跳过），p2/p3/p4 共 6 条新入库
+    const source = await harness.db.source.findUniqueOrThrow({ where: { code: 'paged_site' } });
+    for (const id of ['p1-a', 'p1-b']) {
+      await harness.db.opportunity.create({
+        data: {
+          sourceId: source.id,
+          sourceExternalId: id,
+          sourceUrl: `${site.url}/items/${id}`,
+          title: `旧条目 ${id}`,
+          description: '旧描述',
+          fingerprint: `fp-${id}`,
+          contentHash: `hash-${id}`,
+          lastSeenAt: new Date(),
+        },
+      });
+    }
+
+    await handle(payload({ sourceCode: 'paged_site' }));
+
+    const task = await latestTask();
+    expect(task.status).toBe('succeeded');
+    expect(task.itemsCreated).toBe(6);
+    expect(task.itemsSkipped).toBe(2);
+    const created = await harness.db.opportunity.findMany({
+      where: { sourceId: source.id, title: { startsWith: '新条目' } },
+    });
+    expect(created).toHaveLength(6);
+  });
+
+  it('翻页早停：连续 3 页全是已入库条目时不再向后翻', { timeout: 60_000 }, async () => {
+    registerAdapter(createPagedAdapter());
+    await harness.db.source.create({
+      data: {
+        code: 'paged_site',
+        name: '翻页样例来源',
+        enabled: true,
+        config: SourceConfigSchema.parse({
+          listUrls: [`${site.url}/paged?page=1`],
+          minIntervalMs: 3000,
+          maxItemsPerRun: 50,
+          maxPagesPerRun: 30,
+        }),
+      },
+    });
+    const source = await harness.db.source.findUniqueOrThrow({ where: { code: 'paged_site' } });
+    for (const page of [1, 2, 3]) {
+      for (const suffix of ['a', 'b']) {
+        const id = `p${page}-${suffix}`;
+        await harness.db.opportunity.create({
+          data: {
+            sourceId: source.id,
+            sourceExternalId: id,
+            sourceUrl: `${site.url}/items/${id}`,
+            title: `旧条目 ${id}`,
+            description: '旧描述',
+            fingerprint: `fp-${id}`,
+            contentHash: `hash-${id}`,
+            lastSeenAt: new Date(),
+          },
+        });
+      }
+    }
+
+    await handle(payload({ sourceCode: 'paged_site' }));
+
+    const task = await latestTask();
+    expect(task.status).toBe('succeeded');
+    // 会话页 + p1/p2/p3（全已知）= 4 次导航；p4 未访问（早停）
+    expect(task.pagesVisited).toBe(4);
+    expect(task.itemsCreated).toBe(0);
+  });
 });

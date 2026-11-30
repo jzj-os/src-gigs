@@ -268,3 +268,20 @@ describe('ZbjJianzhiAdapter', () => {
     });
   });
 });
+
+describe('parseNextPageUrl（增量采集翻页）', () => {
+  const adapter = createZbjJianzhiAdapter();
+  const withNext = '<div class="el-pagination"><button type="button" class="btn-next"></button></div>';
+  const exhausted =
+    '<div class="el-pagination"><button type="button" class="btn-next" disabled></button></div>';
+
+  it('有下一页时 page 参数 +1', () => {
+    expect(adapter.parseNextPageUrl?.(withNext, 'https://jianzhi.zbj.com/search.html?keyword=AI&page=1')).toBe(
+      'https://jianzhi.zbj.com/search.html?keyword=AI&page=2',
+    );
+  });
+
+  it('到最后一页返回 null', () => {
+    expect(adapter.parseNextPageUrl?.(exhausted, 'https://jianzhi.zbj.com/search.html?keyword=AI&page=7')).toBeNull();
+  });
+});

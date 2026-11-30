@@ -47,4 +47,9 @@ export interface SourceAdapter {
   normalize(list: RawListItem | null, detail: RawDetail, now: Date): NormalizedOpportunity;
   /** 非本平台订单 URL 返回 null */
   parseExternalId(url: string): string | null;
+  /**
+   * 设计扩展（增量采集）：解析列表页的下一页 URL；没有下一页返回 null。
+   * 不实现此方法的 Adapter 只采集配置的 listUrls 单页。
+   */
+  parseNextPageUrl?(html: string, pageUrl: string): string | null;
 }

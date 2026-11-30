@@ -248,3 +248,29 @@ describe('ProgrammerInnAdapter', () => {
     });
   });
 });
+
+describe('parseNextPageUrl（增量采集翻页）', () => {
+  const adapter = createProgrammerInnAdapter();
+  const listHtml = readFileSync(
+    path.resolve(import.meta.dirname, '../../../../fixtures/programmer_inn/sample-list.html'),
+    'utf8',
+  );
+  // 采样页可能不含分页器；分页行为用最小片段锁定
+  const withNext = '<div class="el-pagination"><button type="button" class="btn-next"></button></div>';
+  const exhausted =
+    '<div class="el-pagination"><button type="button" class="btn-next" disabled></button></div>';
+
+  it('有下一页时 page 参数 +1', () => {
+    expect(adapter.parseNextPageUrl?.(withNext, 'https://job.proginn.com/job/?page=1')).toBe(
+      'https://job.proginn.com/job/?page=2',
+    );
+  });
+
+  it('到最后一页返回 null', () => {
+    expect(adapter.parseNextPageUrl?.(exhausted, 'https://job.proginn.com/job/?page=9')).toBeNull();
+  });
+
+  it('真实列表采样页能安全解析（无分页器则 null，不抛错）', () => {
+    expect(() => adapter.parseNextPageUrl?.(listHtml, 'https://job.proginn.com/job/')).not.toThrow();
+  });
+});

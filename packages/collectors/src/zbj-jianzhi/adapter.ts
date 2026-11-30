@@ -3,6 +3,7 @@ import * as cheerio from 'cheerio';
 import { AppError, cleanText, normalizeTags, parseBudget } from '@os/core';
 
 import { PAGE_STRUCTURE_CHANGED } from '../codes';
+import { nextPageUrlOf } from '../pagination';
 import type { RawListItem, SourceAdapter } from '../types';
 
 import { ZBJ_JIANZHI_SELECTORS } from './selectors';
@@ -123,6 +124,8 @@ export function createZbjJianzhiAdapter(): SourceAdapter {
       };
     },
     parseExternalId: (url) => GANGWEI_URL_PATTERN.exec(url)?.[1] ?? null,
+    // 增量采集：Element UI 分页器，下一页 = 当前 URL page 参数 +1
+    parseNextPageUrl: nextPageUrlOf,
   };
 }
 

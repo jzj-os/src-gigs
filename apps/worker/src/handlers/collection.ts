@@ -3,6 +3,7 @@ import type { createLogger } from '@os/core';
 import type { Boss, CollectionPayload, Db, DomainCtx } from '@os/core';
 import {
   AppError,
+  findAllExternalIds,
   findRecentItems,
   ingestCollected,
   recordCollectionFailure,
@@ -137,7 +138,8 @@ async function runCollection(
         await collectSingleUrl(adapter, ctx, domainCtx, sourceCode, payload.url, stats, now);
         return;
       }
-      const items = await collectListPages(adapter, ctx, config, stats);
+      const knownIds = await findAllExternalIds(deps.db, await sourceIdOf(deps, sourceCode));
+      const items = await collectListPages(adapter, ctx, config, stats, knownIds);
       stats.itemsFound = items.length;
       await collectDetails(deps, adapter, ctx, domainCtx, sourceCode, items, stats, now);
     },
@@ -195,23 +197,35 @@ async function collectSingleUrl(
 }
 
 // 06 §4.3c：抓取全部列表页，合并去重并截断到 maxItemsPerRun。
+// 设计扩展（增量采集，2026-11-30）：Adapter 支持 parseNextPageUrl 时逐页
+// 跟随翻页；连续 EARLY_STOP_KNOWN_PAGES 页全部是已入库条目时提前收工
+// （后续页面大概率也是旧数据，避免每轮把全站旧页翻一遍）。
+const EARLY_STOP_KNOWN_PAGES = 3;
+
 async function collectListPages(
   adapter: SourceAdapter,
   ctx: SafeContext,
   config: SourceConfig,
   stats: RunStats,
+  knownIds: ReadonlySet<string>,
 ): Promise<RawListItem[]> {
   const items: RawListItem[] = [];
   for (const listUrl of config.listUrls) {
-    try {
-      const page = await ctx.fetchHtml(listUrl);
-      stats.pagesVisited += 1;
-      items.push(...adapter.parseList(page.html, page.url));
-    } catch (error) {
-      if (isPageLimitReached(error)) {
-        break;
-      }
-      throw error;
+    const chainStoppedEarly = await collectListChain(
+      adapter,
+      ctx,
+      config,
+      stats,
+      knownIds,
+      listUrl,
+      items,
+    );
+    if (chainStoppedEarly) {
+      continue;
+    }
+    // 链条因页数预算耗尽而中断：不再访问后续 listUrl（预算已尽）
+    if (stats.pagesVisited >= config.maxPagesPerRun) {
+      break;
     }
   }
   const unique = new Map<string, RawListItem>();
@@ -221,6 +235,41 @@ async function collectListPages(
     }
   }
   return [...unique.values()].slice(0, config.maxItemsPerRun);
+}
+
+/** 跟随单条 listUrl 的翻页链；返回 true 表示因早停结束（预算未耗尽） */
+async function collectListChain(
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  config: SourceConfig,
+  stats: RunStats,
+  knownIds: ReadonlySet<string>,
+  listUrl: string,
+  items: RawListItem[],
+): Promise<boolean> {
+  let consecutiveKnownPages = 0;
+  let currentUrl: string | null = listUrl;
+  try {
+    while (currentUrl !== null) {
+      const page = await ctx.fetchHtml(currentUrl);
+      stats.pagesVisited += 1;
+      const pageItems = adapter.parseList(page.html, page.url);
+      items.push(...pageItems);
+      const allKnown =
+        pageItems.length > 0 && pageItems.every((item) => knownIds.has(item.externalId));
+      consecutiveKnownPages = allKnown ? consecutiveKnownPages + 1 : 0;
+      if (consecutiveKnownPages >= EARLY_STOP_KNOWN_PAGES) {
+        return true;
+      }
+      currentUrl = adapter.parseNextPageUrl?.(page.html, page.url) ?? null;
+    }
+  } catch (error) {
+    if (isPageLimitReached(error)) {
+      return false;
+    }
+    throw error;
+  }
+  return true;
 }
 
 // 06 §4.3d：逐条抓取详情并入库。可重试的单条失败 detailFailed++ 继续；

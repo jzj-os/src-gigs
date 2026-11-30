@@ -10,6 +10,7 @@ import {
 } from '@os/core';
 
 import { PAGE_STRUCTURE_CHANGED } from '../codes';
+import { nextPageUrlOf } from '../pagination';
 import type { RawListItem, SourceAdapter } from '../types';
 
 import { PROGRAMMER_INN_SELECTORS } from './selectors';
@@ -204,6 +205,8 @@ export function createProgrammerInnAdapter(): SourceAdapter {
       };
     },
     parseExternalId: (url) => JOB_URL_PATTERN.exec(url)?.[1] ?? null,
+    // 增量采集：Element UI 分页器，下一页 = 当前 URL page 参数 +1
+    parseNextPageUrl: nextPageUrlOf,
   };
 }
 
