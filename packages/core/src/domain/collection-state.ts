@@ -41,6 +41,11 @@ export async function recordCollectionFailure(
   sourceCode: string,
   input: CollectionFailureInput,
 ): Promise<void> {
+  // SOURCE_IN_USE 是并发触发互斥锁冲突（定时与手动/重试撞车），不是来源
+  // 故障：不计数、不暂停、不写事件，下一轮触发自然恢复
+  if (input.errorCode === 'SOURCE_IN_USE') {
+    return;
+  }
   const source = await db.source.findUnique({ where: { code: sourceCode } });
   if (source === null) {
     return;
