@@ -19,6 +19,7 @@ const DETAIL_OPEN_HTML = readFixture('sample-detail-open.html');
 const DETAIL_HOURLY_HTML = readFixture('sample-detail-hourly.html');
 const LIST_URL = 'https://jianzhi.zbj.com/search.html?keyword=AI';
 const DETAIL_URL = 'https://jianzhi.zbj.com/gangwei/105065.html';
+const NOW = new Date('2026-11-30T04:00:00.000Z');
 
 const adapter = createZbjJianzhiAdapter();
 
@@ -162,6 +163,98 @@ describe('ZbjJianzhiAdapter', () => {
       const detail = adapter.parseDetail(closedHtml, DETAIL_URL);
 
       expect(detail.sourceClosed).toBe(true);
+    });
+  });
+
+  describe('normalize', () => {
+    it('详情字段解析为结构化字段：日薪预算、描述与标签', () => {
+      const detail = adapter.parseDetail(DETAIL_OPEN_HTML, DETAIL_URL);
+      const normalized = adapter.normalize(null, detail, NOW);
+
+      expect(normalized.externalId).toBe('105065');
+      expect(normalized.sourceUrl).toBe(DETAIL_URL);
+      expect(normalized.title).toBe('AI编程零基础可做/需成年/有电脑');
+      expect(normalized.description).toContain('【报名须知】');
+      expect(normalized.detailText).toContain('招聘者信息');
+      // 800元/天 为固定日薪：min = max
+      expect(normalized.budgetMinCents).toBe(80000);
+      expect(normalized.budgetMaxCents).toBe(80000);
+      expect(normalized.budgetText).toBe('800元/天');
+      // 站点不暴露发布时间/工期/截止时间
+      expect(normalized.publishedAt).toBeNull();
+      expect(normalized.deadlineAt).toBeNull();
+      expect(normalized.durationDays).toBeNull();
+      expect(normalized.tags).toEqual(['时间自由', '无需经验', '日结兼职', '新手必做']);
+      expect(normalized.sourceClosed).toBe(false);
+    });
+
+    it('区间薪资解析 min/max（800-2800元/其他）', () => {
+      const detail = adapter.parseDetail(
+        DETAIL_HOURLY_HTML,
+        'https://jianzhi.zbj.com/gangwei/105004.html',
+      );
+      const normalized = adapter.normalize(null, detail, NOW);
+
+      expect(normalized.budgetMinCents).toBe(80000);
+      expect(normalized.budgetMaxCents).toBe(280000);
+      expect(normalized.budgetText).toBe('800-2800元/其他');
+    });
+
+    it('详情缺预算时以列表项兜底', () => {
+      const detail = adapter.parseDetail(
+        DETAIL_OPEN_HTML.replace(/<div data-v-5c343364="" class="price-section">.*?<\/div>/, ''),
+        DETAIL_URL,
+      );
+      const listItem = adapter.parseList(LIST_HTML, LIST_URL)[0];
+      const normalized = adapter.normalize(listItem ?? null, detail, NOW);
+
+      expect(normalized.budgetMinCents).toBe(80000);
+      expect(normalized.budgetMaxCents).toBe(80000);
+      expect(normalized.budgetText).toBe('800元/天');
+    });
+
+    it('标签合并列表与详情并标准化（小写、去重、去空）', () => {
+      const listItem = adapter.parseList(LIST_HTML, LIST_URL)[1];
+      const detail = adapter.parseDetail(DETAIL_OPEN_HTML, DETAIL_URL);
+      const normalized = adapter.normalize(listItem ?? null, detail, NOW);
+
+      // 列表标签在前、详情标签在后，normalizeTags 小写化（IT → it）
+      expect(normalized.tags).toEqual([
+        'it',
+        '高大上',
+        '时间自由',
+        '无需经验',
+        '日结兼职',
+        '新手必做',
+      ]);
+    });
+
+    it('薪资为面议时 min/max 为 null，预算原文保留', () => {
+      const negotiableList = `
+      <html><body><div class="job-search-result">
+        <div class="job-card"><div class="job-title-wrap"><a class="job-title" href="https://jianzhi.zbj.com/gangwei/105065.html">面议岗位</a></div><div class="job-salary">面议</div></div>
+      </div></body></html>`;
+      const listItem = adapter.parseList(negotiableList, LIST_URL)[0];
+      const detail = adapter.parseDetail(
+        DETAIL_OPEN_HTML.replace(/<span data-v-5c343364="" class="price">.*?<\/span>/, ''),
+        DETAIL_URL,
+      );
+      const normalized = adapter.normalize(listItem ?? null, detail, NOW);
+
+      expect(normalized.budgetMinCents).toBeNull();
+      expect(normalized.budgetMaxCents).toBeNull();
+      expect(normalized.budgetText).toBe('面议');
+    });
+
+    it('已结束职位 normalize 后 sourceClosed 为 true', () => {
+      const closedHtml = DETAIL_OPEN_HTML.replace(
+        '<h1 data-v-5c343364="" class="position-title">',
+        '<h1 data-v-5c343364="" class="position-title"><span>已结束</span>',
+      );
+      const detail = adapter.parseDetail(closedHtml, DETAIL_URL);
+      const normalized = adapter.normalize(null, detail, NOW);
+
+      expect(normalized.sourceClosed).toBe(true);
     });
 
     it('解析结果不混入筛选器、计数等其他区域的文本', () => {

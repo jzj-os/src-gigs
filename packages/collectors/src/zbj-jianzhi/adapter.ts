@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 
-import { AppError, cleanText } from '@os/core';
+import { AppError, cleanText, normalizeTags, parseBudget } from '@os/core';
 
 import { PAGE_STRUCTURE_CHANGED } from '../codes';
 import type { RawListItem, SourceAdapter } from '../types';
@@ -101,21 +101,26 @@ export function createZbjJianzhiAdapter(): SourceAdapter {
         sourceClosed: CLOSED_MARKERS.some((marker) => domText.includes(marker)),
       };
     },
-    normalize: (_list, detail) => ({
-      externalId: detail.externalId,
-      sourceUrl: detail.url,
-      title: detail.title,
-      description: detail.descriptionText,
-      detailText: detail.contentText,
-      budgetMinCents: null,
-      budgetMaxCents: null,
-      budgetText: null,
-      durationDays: null,
-      publishedAt: null,
-      deadlineAt: null,
-      tags: [],
-      sourceClosed: detail.sourceClosed,
-    }),
+    // 站点不暴露发布时间，now 无需使用（publishedAt 恒为 null）
+    normalize: (list, detail) => {
+      const budgetText = detail.budgetText ?? list?.budgetText;
+      const budget = budgetText === undefined ? null : parseBudget(budgetText);
+      return {
+        externalId: detail.externalId,
+        sourceUrl: detail.url,
+        title: detail.title,
+        description: detail.descriptionText,
+        detailText: detail.contentText,
+        budgetMinCents: budget?.minCents ?? null,
+        budgetMaxCents: budget?.maxCents ?? null,
+        budgetText: budget?.text ?? null,
+        durationDays: null,
+        publishedAt: null,
+        deadlineAt: null,
+        tags: normalizeTags([...(list?.tags ?? []), ...(detail.tags ?? [])]),
+        sourceClosed: detail.sourceClosed,
+      };
+    },
     parseExternalId: (url) => GANGWEI_URL_PATTERN.exec(url)?.[1] ?? null,
   };
 }
