@@ -51,7 +51,8 @@ function parseListItems($: cheerio.CheerioAPI, pageUrl: string): RawListItem[] {
   return items;
 }
 
-// 八戒兼职（jianzhi.zbj.com）Adapter 脚手架：行为按红→绿循环逐步填充。
+// 八戒兼职（jianzhi.zbj.com）Adapter：纯 HTML → 数据，
+// 导航、限速与错误处理由通用采集流程负责（06-collector.md §4）。
 export function createZbjJianzhiAdapter(): SourceAdapter {
   return {
     sourceCode: 'zbj_jianzhi',
