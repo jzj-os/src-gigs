@@ -299,22 +299,38 @@ describe('collection handler（集成）', () => {
     'headedCollection=true 时以有头模式打开浏览器，默认仍为无头',
     { timeout: 60_000 },
     async () => {
-      // 设计扩展（T-17 验证结论）：猪八戒风控对 headless 指纹必拦，允许按来源配置有头采集
-      const calls: Array<Record<string, unknown>> = [];
-      const spyManager: BrowserManager = {
-        ...manager,
-        withContext: (code, options, fn) => {
-          calls.push({ headed: options.headed });
-          return manager.withContext(code, options, fn);
-        },
-      };
-      const spyHandle = createCollectionHandler({ ...deps, browserManager: spyManager });
-
+      // 设计扩展（T-17 验证结论）：猪八戒风控对 headless 指纹必拦，允许按来源配置有头采集。
+      // 两次运行各用独立 profile 目录：同一目录背靠背启动时上一个 Chromium
+      // 尚未完全退出会抛 SOURCE_IN_USE（CI 慢机器上必现）。
       const setConfig = (config: Record<string, unknown>): Promise<unknown> =>
         harness.db.source.update({
           where: { code: 'test_site' },
           data: { config: SourceConfigSchema.parse(config) },
         });
+
+      const runWithProfile = async (): Promise<boolean> => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'os-headed-'));
+        const scoped = createBrowserManager({
+          profileDir: dir,
+          random: () => 0,
+          sleep: async () => undefined,
+        });
+        const calls: Array<Record<string, unknown>> = [];
+        const spyManager: BrowserManager = {
+          ...scoped,
+          withContext: (code, options, fn) => {
+            calls.push({ headed: options.headed });
+            return scoped.withContext(code, options, fn);
+          },
+        };
+        try {
+          const spyHandle = createCollectionHandler({ ...deps, browserManager: spyManager });
+          await spyHandle(payload());
+          return calls[calls.length - 1]?.['headed'] === true;
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      };
 
       await setConfig({
         listUrls: [`${site.url}/list`],
@@ -322,12 +338,10 @@ describe('collection handler（集成）', () => {
         maxPagesPerRun: 30,
         headedCollection: true,
       });
-      await spyHandle(payload());
-      expect(calls[calls.length - 1]?.['headed']).toBe(true);
+      expect(await runWithProfile()).toBe(true);
 
       await setConfig({ listUrls: [`${site.url}/list`], minIntervalMs: 3000, maxPagesPerRun: 30 });
-      await spyHandle(payload());
-      expect(calls[calls.length - 1]?.['headed']).toBe(false);
+      expect(await runWithProfile()).toBe(false);
     },
   );
 
