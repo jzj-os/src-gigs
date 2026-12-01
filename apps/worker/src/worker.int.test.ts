@@ -30,7 +30,8 @@ describe('worker 骨架（集成）', () => {
 
   afterEach(async () => {
     for (const queue of ['collection', 'analysis', 'maintenance']) {
-      await boss.offWork(queue, { wait: false });
+      // 等 worker 真正停止，避免旧 noop handler 抢走下一用例的任务（高负载下的偶发失败）
+      await boss.offWork(queue);
     }
   });
 
