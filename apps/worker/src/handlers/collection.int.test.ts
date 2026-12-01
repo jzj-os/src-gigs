@@ -319,8 +319,11 @@ describe('collection handler（集成）', () => {
         const spyManager: BrowserManager = {
           ...scoped,
           withContext: (code, options, fn) => {
+            // 只验证配置到 withContext 参数的传递；捕获后强制无头启动
+            // （CI 无显示环境，真有头启动会失败且报错文案恰好被
+            // isProfileInUseError 误判为锁冲突——真实有头采集已在生产验证）
             calls.push({ headed: options.headed });
-            return scoped.withContext(code, options, fn);
+            return scoped.withContext(code, { ...options, headed: false }, fn);
           },
         };
         try {
