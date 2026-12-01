@@ -125,7 +125,7 @@ describe('ZbjJianzhiAdapter', () => {
       expect(detail.contentText).toContain('招聘者信息');
       expect(detail.contentText).toContain('阜阳凌昕网络技术有限公司');
       expect(detail.budgetText).toBe('800元/天');
-      expect(detail.tags).toEqual(['时间自由', '无需经验', '日结兼职', '新手必做']);
+      expect(detail.tags).toEqual(['时间自由', '无需经验', '日结兼职', '新手必做', "工作日期:任意日期", "工作时段:不限工作时段", "工作地点:在线", "其他要求:性别不限|身高不限|限18岁以上40岁以下"]);
       expect(detail.sourceClosed).toBe(false);
     });
 
@@ -139,7 +139,7 @@ describe('ZbjJianzhiAdapter', () => {
       // cleanText 做 NFKC 规范化，全角逗号输出为半角
       expect(detail.title).toBe('兼职漫剧/技能变现赚收益,需电脑,必须成年');
       expect(detail.budgetText).toBe('800-2800元/其他');
-      expect(detail.tags).toEqual(['在家学视频制作', '无要求', '设计创作']);
+      expect(detail.tags).toEqual(['在家学视频制作', '无要求', '设计创作', "工作日期:不限", "工作时段:不限", "工作地点:不限工作地点", "其他要求:性别不限|身高不限|限18岁以上38岁以下"]);
     });
 
     it('详情页缺失标题时抛 PAGE_STRUCTURE_CHANGED', () => {
@@ -184,7 +184,7 @@ describe('ZbjJianzhiAdapter', () => {
       expect(normalized.publishedAt).toBeNull();
       expect(normalized.deadlineAt).toBeNull();
       expect(normalized.durationDays).toBeNull();
-      expect(normalized.tags).toEqual(['时间自由', '无需经验', '日结兼职', '新手必做']);
+      expect(normalized.tags).toEqual(['时间自由', '无需经验', '日结兼职', '新手必做', "工作日期:任意日期", "工作时段:不限工作时段", "工作地点:在线", "其他要求:性别不限|身高不限|限18岁以上40岁以下"]);
       expect(normalized.sourceClosed).toBe(false);
     });
 
@@ -226,6 +226,10 @@ describe('ZbjJianzhiAdapter', () => {
         '无需经验',
         '日结兼职',
         '新手必做',
+        '工作日期:任意日期',
+        '工作时段:不限工作时段',
+        '工作地点:在线',
+        '其他要求:性别不限|身高不限|限18岁以上40岁以下',
       ]);
     });
 
@@ -283,5 +287,28 @@ describe('parseNextPageUrl（增量采集翻页）', () => {
 
   it('到最后一页返回 null', () => {
     expect(adapter.parseNextPageUrl?.(exhausted, 'https://jianzhi.zbj.com/search.html?keyword=AI&page=7')).toBeNull();
+  });
+});
+
+describe('parseDetail 提取职位要求键值对（工作日期等）', () => {
+  const adapter = createZbjJianzhiAdapter();
+  const detailHtml = readFileSync(
+    path.resolve(import.meta.dirname, '../../../../fixtures/zbj_jianzhi/sample-detail-open.html'),
+    'utf8',
+  );
+  const DETAIL_URL = 'https://jianzhi.zbj.com/gangwei/105065.html';
+
+  it('职位要求键值对进入 tags（"工作日期:任意日期"形态）', () => {
+    const detail = adapter.parseDetail(detailHtml, DETAIL_URL);
+    expect(detail.tags?.some((tag) => tag.startsWith('工作日期:'))).toBe(true);
+    expect(detail.tags?.some((tag) => tag.startsWith('工作地点:'))).toBe(true);
+  });
+
+  it('无职位要求区块时不产生要求类标签（不抛错）', () => {
+    const detail = adapter.parseDetail(
+      '<html><body><div class="main-content"><h1 class="position-title">只有标题</h1><div class="price-section"><div class="price">800元/天</div></div><div class="section-content">描述</div></div></body></html>',
+      DETAIL_URL,
+    );
+    expect(detail.tags?.some((tag) => tag.startsWith('工作日期:')) ?? false).toBe(false);
   });
 });

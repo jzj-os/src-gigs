@@ -91,6 +91,16 @@ export function createZbjJianzhiAdapter(): SourceAdapter {
         .map((_i, tag) => cleanText($(tag).text()))
         .get()
         .filter((tag) => tag !== '');
+      // 职位要求键值对（工作日期/工作时段/工作地点/其他要求）作为标签透出，
+      // 补位列表页缺失的发布时间信息（用户需求 2026-12-01）
+      const requirements = $('.requirement-item')
+        .map((_i, item) => {
+          const label = cleanText($(item).find('.req-label').text()).replace(/[：:]$/, '');
+          const value = cleanText($(item).find('.req-value').text());
+          return label !== '' && value !== '' ? `${label}:${value}` : '';
+        })
+        .get()
+        .filter((pair) => pair !== '');
       const domText = stripScripts(html);
       return {
         externalId,
@@ -99,7 +109,7 @@ export function createZbjJianzhiAdapter(): SourceAdapter {
         descriptionText: cleanText($(ZBJ_JIANZHI_SELECTORS.detailDescription).text()),
         contentText: cleanText($(ZBJ_JIANZHI_SELECTORS.detailContent).text()),
         budgetText: textOrUndefined($(ZBJ_JIANZHI_SELECTORS.detailPrice).text()),
-        tags: tags.length > 0 ? tags : undefined,
+        tags: [...tags, ...requirements].length > 0 ? [...tags, ...requirements] : undefined,
         sourceClosed: CLOSED_MARKERS.some((marker) => domText.includes(marker)),
       };
     },

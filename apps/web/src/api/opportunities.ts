@@ -24,6 +24,7 @@ export interface OpportunityListItemDTO {
   readonly prefilterReason: string | null;
   readonly contentChanged: boolean;
   readonly createdAt: string;
+  readonly tags: readonly string[];
 }
 
 export interface OpportunityListResultDTO {

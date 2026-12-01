@@ -39,6 +39,7 @@ export interface OpportunityListItem {
   readonly prefilterReason: string | null;
   readonly contentChanged: boolean;
   readonly createdAt: Date;
+  readonly tags: string[];
 }
 
 interface RawListItem {
@@ -60,6 +61,7 @@ interface RawListItem {
   prefilter_reason: string | null;
   content_changed: boolean;
   created_at: Date;
+  tags: string[];
 }
 
 // priority 排序：strong_yes > yes > maybe > 未分析 > no（07 §3.1）
@@ -134,6 +136,7 @@ function toListItem(row: RawListItem): OpportunityListItem {
     prefilterReason: row.prefilter_reason,
     contentChanged: row.content_changed,
     createdAt: row.created_at,
+    tags: row.tags,
   };
 }
 
@@ -157,7 +160,7 @@ export async function listOpportunities(
       o.latest_recommendation::text AS latest_recommendation,
       o.latest_hourly_cents, o.prefilter_reason,
       (o.analyzed_content_hash IS NOT NULL AND o.analyzed_content_hash <> o.content_hash) AS content_changed,
-      o.created_at
+      o.created_at, o.tags
     FROM opportunities o
     JOIN sources s ON s.id = o.source_id
     WHERE ${where}
