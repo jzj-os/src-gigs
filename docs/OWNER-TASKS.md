@@ -2,15 +2,9 @@
 
 代码已完成 T-01～T-12、T-14～T-21。以下是需要你本人完成的事项。
 
-## 1. LLM 环境变量（T-10 手动验证项）
+## 1. LLM 环境变量（已完成，2026-12-01）
 
-`.env` 中配置 `LLM_BASE_URL`、`LLM_MODEL_ID`、`LLM_API_KEY`（及可选 `LLM_COST_INPUT_PER_MTOK`/`LLM_COST_OUTPUT_PER_MTOK`，用于每日成本统计），然后验证一次真实模型调用：
-
-```bash
-pnpm try "帮我开发一个微信小程序，实现会员管理和积分兑换功能，预算 8000 元，工期 30 天"
-```
-
-应输出符合 schema 的 JSON 分析结果。不配置时用 `LLM_FAKE=true` 跑 E2E（已内置 FakeLlm 脚本）。
+已接入 DeepSeek（`LLM_BASE_URL=https://api.deepseek.com`，`LLM_MODEL_ID=deepseek-chat`，`LLM_FAKE=false`），`pnpm try` 真实调用验证通过（单次约 $0.0025、约 12 秒），存量 31 条 Fake 分析已批量重排为真实模型分析。每日预算 $5（`LLM_DAILY_BUDGET_USD`）超限自动停止，成本单价按 deepseek-chat $0.27/$1.10 每 MTok 记账。
 
 ## 2. 平台 Fixture 与 Adapter（T-13 / T-17，当前阻塞项）
 
