@@ -17,7 +17,8 @@ test.describe('来源管理与任务中心', () => {
       });
       const inn = await db.source.findUniqueOrThrow({ where: { code: 'programmer_inn' } });
 
-      await page.goto('/sources');
+      // 信息架构重整后来源管理并入后台管理页（默认子 tab 即来源管理）
+      await page.goto('/admin');
 
       // 开启定时采集：先弹确认对话框
       const innCard = page.locator('section', { hasText: '程序员客栈' });
@@ -65,7 +66,8 @@ test.describe('来源管理与任务中心', () => {
         },
       });
 
-      await page.goto('/tasks');
+      // 任务中心是后台管理页的子 tab，用 query param 直接打开
+      await page.goto('/admin?tab=tasks');
       const row = page.getByRole('row').filter({ hasText: '程序员客栈' });
       await expect(row).toBeVisible();
       await expect(row.getByText('4 / 2 / 1 / 1 / 0')).toBeVisible();

@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 
 import { LoginPage } from './features/auth/LoginPage';
 import { AnalyticsPage } from './features/analytics/AnalyticsPage';
@@ -6,8 +6,7 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { OpportunityListPage } from './features/opportunities/OpportunityListPage';
 import { NewOpportunityPage } from './features/opportunities/NewOpportunityPage';
 import { OpportunityDetailPage } from './features/opportunities/detail/OpportunityDetailPage';
-import { SourcesPage } from './features/sources/SourcesPage';
-import { TasksPage } from './features/tasks/TasksPage';
+import { AdminPage } from './features/admin/AdminPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { AppLayout } from './layouts/AppLayout';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -25,8 +24,10 @@ export function AppRoutes(): React.JSX.Element {
           <Route path="/opportunities" element={<OpportunityListPage />} />
           <Route path="/opportunities/new" element={<NewOpportunityPage />} />
           <Route path="/opportunities/:id" element={<OpportunityDetailPage />} />
-          <Route path="/sources" element={<SourcesPage />} />
-          <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          {/* 旧链接保留可用：重定向到后台管理对应子 tab */}
+          <Route path="/sources" element={<Navigate to="/admin?tab=sources" replace />} />
+          <Route path="/tasks" element={<Navigate to="/admin?tab=tasks" replace />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route
             path="*"
