@@ -3,6 +3,7 @@ import type { createLogger } from '@os/core';
 import type { Boss, CollectionPayload, Db, DomainCtx } from '@os/core';
 import {
   AppError,
+  findAllExternalIds,
   findRecentItems,
   ingestCollected,
   recordCollectionFailure,
@@ -125,10 +126,12 @@ async function runCollection(
   await deps.browserManager.withContext(
     sourceCode,
     {
-      headed: false,
+      headed: config.headedCollection,
       rateLimit: {
         minIntervalMs: config.minIntervalMs,
-        maxPagesPerRun: config.maxPagesPerRun,
+        // 增量采集：列表翻页与详情抓取分账——限速器上限为两者之和，
+        // 避免长翻页链把预算烧光后详情抓取被饿死（2026-12-01）
+        maxPagesPerRun: config.maxPagesPerRun + config.maxItemsPerRun,
       },
     },
     async (ctx) => {
@@ -137,7 +140,8 @@ async function runCollection(
         await collectSingleUrl(adapter, ctx, domainCtx, sourceCode, payload.url, stats, now);
         return;
       }
-      const items = await collectListPages(adapter, ctx, config, stats);
+      const knownIds = await findAllExternalIds(deps.db, await sourceIdOf(deps, sourceCode));
+      const items = await collectListPages(adapter, ctx, config, stats, knownIds);
       stats.itemsFound = items.length;
       await collectDetails(deps, adapter, ctx, domainCtx, sourceCode, items, stats, now);
     },
@@ -195,23 +199,37 @@ async function collectSingleUrl(
 }
 
 // 06 §4.3c：抓取全部列表页，合并去重并截断到 maxItemsPerRun。
+// 设计扩展（增量采集，2026-11-30）：Adapter 支持 parseNextPageUrl 时逐页
+// 跟随翻页；连续 EARLY_STOP_KNOWN_PAGES 页全部是已入库条目时提前收工
+// （后续页面大概率也是旧数据，避免每轮把全站旧页翻一遍）。
+const EARLY_STOP_KNOWN_PAGES = 3;
+
 async function collectListPages(
   adapter: SourceAdapter,
   ctx: SafeContext,
   config: SourceConfig,
   stats: RunStats,
+  knownIds: ReadonlySet<string>,
 ): Promise<RawListItem[]> {
   const items: RawListItem[] = [];
+  const budget = { listPages: 0 };
   for (const listUrl of config.listUrls) {
-    try {
-      const page = await ctx.fetchHtml(listUrl);
-      stats.pagesVisited += 1;
-      items.push(...adapter.parseList(page.html, page.url));
-    } catch (error) {
-      if (isPageLimitReached(error)) {
-        break;
-      }
-      throw error;
+    const chainStoppedEarly = await collectListChain(
+      adapter,
+      ctx,
+      config,
+      stats,
+      knownIds,
+      listUrl,
+      items,
+      budget,
+    );
+    if (chainStoppedEarly) {
+      continue;
+    }
+    // 链条因列表页数预算耗尽而中断：不再访问后续 listUrl（预算已尽）
+    if (budget.listPages >= config.maxPagesPerRun) {
+      break;
     }
   }
   const unique = new Map<string, RawListItem>();
@@ -221,6 +239,43 @@ async function collectListPages(
     }
   }
   return [...unique.values()].slice(0, config.maxItemsPerRun);
+}
+
+/** 跟随单条 listUrl 的翻页链；返回 true 表示因早停结束（预算未耗尽） */
+async function collectListChain(
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  config: SourceConfig,
+  stats: RunStats,
+  knownIds: ReadonlySet<string>,
+  listUrl: string,
+  items: RawListItem[],
+  budget: { listPages: number },
+): Promise<boolean> {
+  let consecutiveKnownPages = 0;
+  let currentUrl: string | null = listUrl;
+  try {
+    while (currentUrl !== null && budget.listPages < config.maxPagesPerRun) {
+      const page = await ctx.fetchHtml(currentUrl);
+      stats.pagesVisited += 1;
+      budget.listPages += 1;
+      const pageItems = adapter.parseList(page.html, page.url);
+      items.push(...pageItems);
+      // 空页与全已知页同样计入连续无新增（深页码常返回空列表，不应重置计数）
+      const hasNew = pageItems.some((item) => !knownIds.has(item.externalId));
+      consecutiveKnownPages = hasNew ? 0 : consecutiveKnownPages + 1;
+      if (consecutiveKnownPages >= EARLY_STOP_KNOWN_PAGES) {
+        return true;
+      }
+      currentUrl = adapter.parseNextPageUrl?.(page.html, page.url) ?? null;
+    }
+  } catch (error) {
+    if (isPageLimitReached(error)) {
+      return false;
+    }
+    throw error;
+  }
+  return true;
 }
 
 // 06 §4.3d：逐条抓取详情并入库。可重试的单条失败 detailFailed++ 继续；

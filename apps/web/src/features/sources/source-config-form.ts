@@ -9,6 +9,7 @@ export interface SourceConfigFormValues {
   readonly maxPagesPerRun: string;
   readonly minIntervalMs: string;
   readonly scheduleCron: string;
+  readonly headedCollection: boolean;
 }
 
 export type ConfigParseResult =
@@ -22,6 +23,7 @@ export function configToFormValues(config: SourceConfig): SourceConfigFormValues
     maxPagesPerRun: String(config.maxPagesPerRun),
     minIntervalMs: String(config.minIntervalMs),
     scheduleCron: config.scheduleCron,
+    headedCollection: config.headedCollection,
   };
 }
 
@@ -56,6 +58,7 @@ export function formValuesToConfig(values: SourceConfigFormValues): ConfigParseR
     ...(maxPagesPerRun === null ? {} : { maxPagesPerRun }),
     ...(minIntervalMs === null ? {} : { minIntervalMs }),
     ...(values.scheduleCron.trim() === '' ? {} : { scheduleCron: values.scheduleCron.trim() }),
+    headedCollection: values.headedCollection,
   });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];

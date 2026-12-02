@@ -8,6 +8,8 @@ import { ScoreBadge } from '../../components/ScoreBadge';
 import { BudgetText, Money } from '../../components/Money';
 import { RelativeTime } from '../../components/RelativeTime';
 import { CATEGORY_LABELS, STATUS_LABELS, sourceLabel } from '../../utils/labels';
+import { formatAbsoluteTime } from '../../utils/time';
+import { workPeriodOfTags } from '../../utils/opportunity-display';
 
 export interface TableActions {
   onAnalyze: (id: string) => void;
@@ -47,6 +49,17 @@ export function OpportunityTable({
             <div className="text-xs text-red-500">已排除：{item.prefilterReason}</div>
           )}
         </div>
+      ),
+    },
+    {
+      key: 'publishedAt',
+      header: '发布时间',
+      render: (item) => (
+        <span className="text-xs text-neutral-500">
+          {item.publishedAt !== null
+            ? formatAbsoluteTime(item.publishedAt)
+            : (workPeriodOfTags(item.tags) ?? '—')}
+        </span>
       ),
     },
     {

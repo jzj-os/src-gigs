@@ -47,3 +47,12 @@ export async function touchOpportunitiesLastSeen(
   });
   return result.count;
 }
+
+/** 增量采集翻页早停用：来源下全部已入库的 externalId 集合 */
+export async function findAllExternalIds(db: Db, sourceId: string): Promise<Set<string>> {
+  const rows = await db.opportunity.findMany({
+    where: { sourceId },
+    select: { sourceExternalId: true },
+  });
+  return new Set(rows.map((row) => row.sourceExternalId).filter((id): id is string => id !== null));
+}

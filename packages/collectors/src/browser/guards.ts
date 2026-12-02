@@ -16,6 +16,11 @@ export const CHALLENGE_KEYWORDS = [
   '异常访问',
 ] as const;
 
+// T-17 偏离设计：正常业务页面也可能含"获取验证码/发送验证码"这类短信按钮
+// 文本（猪八戒需求大厅的发需求表单），直接 includes 会把正常页误判为验证页。
+// 匹配前先剔除这些按钮文本；真正的验证页（"安全验证""请输入验证码"）仍会命中。
+const FALSE_POSITIVE_PATTERNS = /获取验证码|发送验证码/g;
+
 export interface GuardInput {
   readonly httpStatus: number;
   readonly finalUrl: string;
@@ -46,7 +51,8 @@ export function evaluateGuards(input: GuardInput): void {
       retryable: true,
     });
   }
-  const keyword = CHALLENGE_KEYWORDS.find((k) => bodyText.includes(k));
+  const normalizedBodyText = bodyText.replace(FALSE_POSITIVE_PATTERNS, '');
+  const keyword = CHALLENGE_KEYWORDS.find((k) => normalizedBodyText.includes(k));
   if (keyword !== undefined || challengeSelectorHit !== null) {
     throw new AppError(CHALLENGE_DETECTED, '检测到验证页面，已停止采集', { retryable: false });
   }

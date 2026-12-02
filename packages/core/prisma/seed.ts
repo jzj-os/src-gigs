@@ -6,13 +6,26 @@ import { createDb } from '../src/db/index.js';
 export async function seedDatabase(db: Db): Promise<void> {
   const sourceConfig = SourceConfigSchema.parse({});
 
+  // T-13 / 八戒兼职：真实平台列表页 URL。
+  // 新建来源时带入；已存在的来源不覆盖（负责人可在来源管理页修改）。
+  const listUrls: Record<string, string[]> = {
+    programmer_inn: ['https://job.proginn.com/job/'],
+    zbj_jianzhi: [
+      'https://jianzhi.zbj.com/search.html?keyword=AI',
+      'https://jianzhi.zbj.com/search.html?keyword=配音',
+      'https://jianzhi.zbj.com/search.html?keyword=文案',
+    ],
+  };
+
   const sources = [
     { code: 'programmer_inn', name: '程序员客栈', enabled: false },
-    { code: 'zbj', name: '猪八戒网', enabled: false },
+    { code: 'zbj_jianzhi', name: '八戒兼职', enabled: false },
     { code: 'manual', name: '手动录入', enabled: true },
   ] as const;
 
   for (const source of sources) {
+    const urls = listUrls[source.code];
+    const config = urls === undefined ? sourceConfig : SourceConfigSchema.parse({ listUrls: urls });
     await db.source.upsert({
       where: { code: source.code },
       update: {},
@@ -20,7 +33,7 @@ export async function seedDatabase(db: Db): Promise<void> {
         code: source.code,
         name: source.name,
         enabled: source.enabled,
-        config: sourceConfig,
+        config,
       },
     });
   }

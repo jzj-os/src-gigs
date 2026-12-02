@@ -2,32 +2,50 @@ import { describe, expect, it } from 'vitest';
 
 import { matchSourceUrl, parseExternalId } from './source-urls';
 
+// T-13：规则已用真实平台 URL 校正（原为占位规则）。
+// 猪八戒开发任务来源已删除；八戒兼职（zbj_jianzhi）接入时再补规则。
 describe('source-urls（06-collector.md §8）', () => {
-  it('programmer_inn 的订单 URL 解析出来源与外部 ID', () => {
-    const match = matchSourceUrl('https://www.proginn.com/task/detail/123456');
-    expect(match).toEqual({ sourceCode: 'programmer_inn', externalId: '123456' });
+  it('programmer_inn 的职位 URL（/d/<hex>）解析出来源与外部 ID', () => {
+    const match = matchSourceUrl('https://job.proginn.com/d/5af3107aa273');
+    expect(match).toEqual({ sourceCode: 'programmer_inn', externalId: '5af3107aa273' });
   });
 
-  it('zbj 的订单 URL 解析出来源与外部 ID', () => {
-    const match = matchSourceUrl('https://task.zbj.com/1412345.html');
-    expect(match).toEqual({ sourceCode: 'zbj', externalId: '1412345' });
+  it('programmer_inn 的职位 URL（/job/detail/<hex>）同样解析', () => {
+    expect(
+      parseExternalId('programmer_inn', 'https://job.proginn.com/job/detail/5af3107aa273'),
+    ).toBe('5af3107aa273');
   });
 
-  it.each(['https://example.com/items/123456', 'https://zbj.com/', '不是 URL 的文本'])(
-    '无法识别的 URL 返回 null：%s',
-    (url) => {
-      expect(matchSourceUrl(url)).toBeNull();
-    },
-  );
-
-  it('parseExternalId 指定来源匹配时返回外部 ID', () => {
-    expect(parseExternalId('programmer_inn', 'https://www.proginn.com/task/detail/668899')).toBe(
-      '668899',
-    );
+  it.each([
+    'https://example.com/items/123456',
+    'https://www.zbj.com/xq/CM0BgC7LTHfBsPeB.html',
+    'https://www.zbj.com/xq/wzkf/',
+    'https://www.zbj.com/about',
+    'https://task.zbj.com/1412345.html',
+    '不是 URL 的文本',
+  ])('无法识别的 URL 返回 null：%s', (url) => {
+    expect(matchSourceUrl(url)).toBeNull();
   });
 
   it('parseExternalId 来源不符或 URL 不含 ID 时返回 null', () => {
-    expect(parseExternalId('programmer_inn', 'https://task.zbj.com/1412345.html')).toBeNull();
-    expect(parseExternalId('zbj', 'https://zbj.com/about')).toBeNull();
+    expect(
+      parseExternalId('programmer_inn', 'https://www.zbj.com/xq/CM0BgC7LTHfBsPeB.html'),
+    ).toBeNull();
+    expect(parseExternalId('programmer_inn', 'https://job.proginn.com/job/')).toBeNull();
+  });
+});
+
+describe('zbj_jianzhi（八戒兼职）URL 规则', () => {
+  it('岗位详情 URL 解析出来源与外部 ID', () => {
+    const match = matchSourceUrl('https://jianzhi.zbj.com/gangwei/105065.html');
+    expect(match).toEqual({ sourceCode: 'zbj_jianzhi', externalId: '105065' });
+  });
+
+  it('搜索列表页与非岗位 URL 返回 null', () => {
+    expect(matchSourceUrl('https://jianzhi.zbj.com/search.html?keyword=AI')).toBeNull();
+    expect(parseExternalId('zbj_jianzhi', 'https://jianzhi.zbj.com/gangwei/105065.html')).toBe(
+      '105065',
+    );
+    expect(parseExternalId('zbj_jianzhi', 'https://job.proginn.com/d/5af3107aa273')).toBeNull();
   });
 });

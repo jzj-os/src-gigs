@@ -3,6 +3,7 @@ import type { AnalysisContext } from '@os/core';
 import type { createLogger } from '@os/core';
 import {
   AppError,
+  changeStatus,
   prefilter,
   readSettings,
   scoreAutomation,
@@ -156,7 +157,7 @@ async function resolveCategory(
   }
 
   if (category === 'other') {
-    await finishOther(deps.db, opportunity.id);
+    await finishOther(deps.db, opportunity.id, '预筛规则判定为非软件/非自动化类目');
     return { kind: 'handled' };
   }
   if (category !== null) {
@@ -179,13 +180,19 @@ async function resolveCategory(
     return { kind: 'needs_review', errorCode: null };
   }
   if (run.result.category === 'other') {
-    await finishOther(deps.db, opportunity.id);
+    await finishOther(deps.db, opportunity.id, run.result.reason);
     return { kind: 'handled' };
   }
   return { kind: 'category', category: run.result.category };
 }
 
-async function finishOther(db: Db, opportunityId: string): Promise<void> {
+// 结论导向（用户需求 2026-12-01）：非软件需求自动淘汰到 rejected，
+// LLM/规则的强理由写入决策记录与 prefilterReason（列表可见）
+async function finishOther(
+  db: Db,
+  opportunityId: string,
+  reason: string,
+): Promise<void> {
   await db.opportunity.update({
     where: { id: opportunityId },
     data: {
@@ -193,8 +200,22 @@ async function finishOther(db: Db, opportunityId: string): Promise<void> {
       category: 'other',
       latestRecommendation: 'no',
       analysisError: null,
+      prefilterReason: `分类淘汰：${reason}`,
     },
   });
+  const opportunity = await db.opportunity.findUniqueOrThrow({
+    where: { id: opportunityId },
+    select: { status: true },
+  });
+  if (opportunity.status === 'rejected') {
+    return;
+  }
+  await changeStatus(
+    { db, boss: null, actor: 'system', now: () => new Date() },
+    opportunityId,
+    'rejected',
+    `非软件交付需求：${reason}`,
+  );
 }
 
 // ---------- 步骤 5-6：详情分析 + 评分 ----------

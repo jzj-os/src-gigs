@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline/promises';
 
 import { Command } from 'commander';
 import { createBoss, createDb, createLogger, destroyBoss, loadConfig } from '@os/core';
-import { createBrowserManager } from '@os/collectors';
+import { createBrowserManager, registerBuiltinAdapters } from '@os/collectors';
 
 import { runSourceLogin } from './source-login';
 import { runSourceCapture } from './source-capture';
@@ -13,6 +13,9 @@ import { createCollectionHandler } from '../handlers/collection';
 
 const program = new Command();
 program.name('cli').description('Order Scout 采集 CLI');
+
+// 06 §3：CLI 与 worker 共用 Adapter 注册表，入口处注册（幂等）
+registerBuiltinAdapters();
 
 async function waitForEnter(prompt: string): Promise<void> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });

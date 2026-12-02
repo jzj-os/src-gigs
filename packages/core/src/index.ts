@@ -64,7 +64,11 @@ export {
   recordCollectionSuccess,
   PAUSE_REASON_BY_CODE,
 } from './domain/collection-state';
-export { findRecentItems, touchOpportunitiesLastSeen } from './db/collected-items';
+export {
+  findAllExternalIds,
+  findRecentItems,
+  touchOpportunitiesLastSeen,
+} from './db/collected-items';
 export { applyDataRetention, type RetentionResult } from './db/retention';
 export { computeActual, type ActualResult } from './scoring/actual';
 export type { OpportunityExecution } from './db';

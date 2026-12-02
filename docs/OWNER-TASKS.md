@@ -2,15 +2,9 @@
 
 代码已完成 T-01～T-12、T-14～T-21。以下是需要你本人完成的事项。
 
-## 1. LLM 环境变量（T-10 手动验证项）
+## 1. LLM 环境变量（已完成，2026-12-01）
 
-`.env` 中配置 `LLM_BASE_URL`、`LLM_MODEL_ID`、`LLM_API_KEY`（及可选 `LLM_COST_INPUT_PER_MTOK`/`LLM_COST_OUTPUT_PER_MTOK`，用于每日成本统计），然后验证一次真实模型调用：
-
-```bash
-pnpm try "帮我开发一个微信小程序，实现会员管理和积分兑换功能，预算 8000 元，工期 30 天"
-```
-
-应输出符合 schema 的 JSON 分析结果。不配置时用 `LLM_FAKE=true` 跑 E2E（已内置 FakeLlm 脚本）。
+已接入 DeepSeek（`LLM_BASE_URL=https://api.deepseek.com`，`LLM_MODEL_ID=deepseek-chat`，`LLM_FAKE=false`），`pnpm try` 真实调用验证通过（单次约 $0.0025、约 12 秒），存量 31 条 Fake 分析已批量重排为真实模型分析。每日预算 $5（`LLM_DAILY_BUDGET_USD`）超限自动停止，成本单价按 deepseek-chat $0.27/$1.10 每 MTok 记账。
 
 ## 2. 平台 Fixture 与 Adapter（T-13 / T-17，当前阻塞项）
 
@@ -37,6 +31,13 @@ pnpm try "帮我开发一个微信小程序，实现会员管理和积分兑换�
 
 ## 6. 已知限制（记录在案）
 
-- `packages/shared/src/source-urls.ts` 中两个平台的 URL 正则是占位规则，待 T-13/T-17 真实 URL 校正
+- 八戒兼职（zbj_jianzhi）已接入并验证（2026-11-30）：监听 AI/配音/文案三个关键词搜索页，每小时整点有头采集。注意：该频道岗位多为教育培训/文化传媒公司发布的引流广告（"零基础/免费教/日结"话术），真实交付型需求少——单子质量请在 review 时自行判断
 - E2E 与集成测试共用 `order_scout_test` 库，不要并行运行 `pnpm test` 和 `pnpm test:e2e`
 - 列表"不是重复"按钮未实现（07 未定义清除重复的 API）；筛选中预算区间/发布时间区间未做（API 无对应参数）——均为记录在案的 V1 裁剪
+
+## 7. 2026-11-29 实施更新
+
+- T-13/T-17 已完成：客栈 Adapter 指向 job.proginn.com 兼职招聘（原需求大厅已下线，qinglite.cn 为内容社区）；猪八戒 Adapter 指向需求大厅 /xq/ 类目页。URL 规则已用真实页面校正（原 source-urls.ts 占位规则已删除）
+- 猪八戒有 headless 反爬：来源配置 `headedCollection: true` 走有头浏览器（弹窗属预期）；风控验证页出现时需人工过一次（`source:login` 同款流程），通过后会话 cookie 有效期内采集免验证
+- guards 对"获取验证码/发送验证码"按钮文本做了误报豁免（zbj 正常页含该文案）；"需求已关闭"占位详情页按跳过处理（DETAIL_CLOSED）
+- 来源扫描频率现为每小时整点（`0 * * * *`），列表排序建议用发布时间序（如 `/xq/wzkf/r4/`），默认"综合"排序会浮出 2023 年僵尸单

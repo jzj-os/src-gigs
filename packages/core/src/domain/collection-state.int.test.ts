@@ -110,6 +110,23 @@ describe('采集来源状态（集成）', () => {
     expect(source.lastCollectedAt).toEqual(NOW());
   });
 
+  it('SOURCE_IN_USE（并发锁冲突）不计数、不暂停、不写事件', async () => {
+    // 设计扩展（增量采集验证结论）：定时与手动触发并发时BrowserManager
+    // 抛 SOURCE_IN_USE，这不是来源本身的故障，下轮自然恢复
+    await recordCollectionFailure(harness.db, 'zbj', {
+      errorCode: 'SOURCE_IN_USE',
+      message: '该来源正在被使用，请稍后再试',
+      retryable: false,
+    });
+    const source = await harness.db.source.findUniqueOrThrow({ where: { code: 'zbj' } });
+    expect(source.pausedReason).toBeNull();
+    expect(source.consecutiveFailures).toBe(0);
+    const events = await harness.db.outboxEvent.findMany({
+      where: { eventType: 'collector.failed' },
+    });
+    expect(events).toHaveLength(0);
+  });
+
   it('clearSourcePause 清除暂停并标记已登录', async () => {
     await recordCollectionFailure(harness.db, 'zbj', {
       errorCode: 'SESSION_EXPIRED',

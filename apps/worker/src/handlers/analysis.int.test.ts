@@ -261,6 +261,14 @@ describe('analysis handler（集成）', () => {
     expect(opportunity.analysisStatus).toBe('done');
     expect(opportunity.category).toBe('other');
     expect(opportunity.latestRecommendation).toBe('no');
+    // 结论导向（用户需求 2026-12-01）：非软件需求自动淘汰，强理由可见
+    expect(opportunity.status).toBe('rejected');
+    expect(opportunity.prefilterReason).toContain('线下活动策划，不是软件需求');
+    const decision = await harness.db.decision.findFirstOrThrow({
+      where: { opportunityId: id, toStatus: 'rejected' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(decision.reason).toContain('不是软件需求');
     const types = (await harness.db.outboxEvent.findMany()).map((e) => e.eventType);
     expect(types).not.toContain('opportunity.analyzed');
     expect(types).not.toContain('opportunity.qualified');

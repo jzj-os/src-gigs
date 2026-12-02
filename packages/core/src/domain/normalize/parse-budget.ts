@@ -1,5 +1,5 @@
 // 03-domain.md §2：预算解析。返回 { minCents, maxCents, text }。
-// 支持 `5000`、`¥5,000`、`5000-10000`、`5千-1万`、`1.5万`、
+// 支持 `5000`、`¥5,000`、`5000-10000`、`5千-1万`、`1.5万`、`1-6K`（T-13 客栈薪资格式）、
 // `3000元以下`（min=null）、`10000以上`（max=null）、`面议`（都为 null）。
 // 无法解析时都为 null，保留 text。
 export interface ParsedBudget {
@@ -11,10 +11,12 @@ export interface ParsedBudget {
 const UNIT_MULTIPLIERS: Record<string, number> = {
   千: 1000,
   万: 10000,
+  K: 1000,
+  k: 1000,
 };
 
-// 数字（可含千分位逗号与小数）+ 可选千万单位 + 可选"元"
-const AMOUNT_PATTERN = /([0-9][0-9,.]*)\s*(千|万)?\s*元?/;
+// 数字（可含千分位逗号与小数）+ 可选千万/K 单位 + 可选"元"
+const AMOUNT_PATTERN = /([0-9][0-9,.]*)\s*(千|万|[Kk])?\s*元?/;
 
 const NEGOTIABLE_PATTERN = /面议/;
 
@@ -35,10 +37,18 @@ export function parseBudget(text: string): ParsedBudget {
   if (NEGOTIABLE_PATTERN.test(text)) {
     return { minCents: null, maxCents: null, text };
   }
-  const rangeMatch = /^(.*?[0-9][0-9,.]*\s*(?:千|万)?\s*元?)\s*[-~—至到]\s*(.*$)/.exec(text);
+  const rangeMatch =
+    /^(.*?[0-9][0-9,.]*\s*(千|万|[Kk])?\s*元?)\s*[-~—至到]\s*(([0-9][0-9,.]*)\s*(千|万|[Kk])?\s*元?.*$)/.exec(
+      text,
+    );
   if (rangeMatch !== null) {
-    const min = parseAmount(rangeMatch[1] ?? '');
-    const max = parseAmount(rangeMatch[2] ?? '');
+    // 缩写区间（"1-6K"、"5-10万"）：左侧无单位时继承右侧单位
+    const minText =
+      rangeMatch[2] === undefined && rangeMatch[5] !== undefined
+        ? `${rangeMatch[1] ?? ''}${rangeMatch[5]}`
+        : (rangeMatch[1] ?? '');
+    const min = parseAmount(minText);
+    const max = parseAmount(rangeMatch[3] ?? '');
     if (min !== null && max !== null) {
       return { minCents: Math.min(min, max), maxCents: Math.max(min, max), text };
     }

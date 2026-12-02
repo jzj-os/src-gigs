@@ -1,7 +1,7 @@
 // 06-collector.md §8：URL → 来源与外部 ID 的匹配规则。
 // server 不能 import collectors，所以规则放在 shared，Adapter 也引用这份规则。
 
-export type KnownSourceCode = 'programmer_inn' | 'zbj';
+export type KnownSourceCode = 'programmer_inn' | 'zbj_jianzhi';
 
 export interface SourceUrlMatch {
   readonly sourceCode: KnownSourceCode;
@@ -9,16 +9,16 @@ export interface SourceUrlMatch {
 }
 
 // 每个来源一个正则，第一个捕获组为外部 ID。
-// 程序员客栈与猪八戒的真实订单 URL 结构未验证（PRD §9），
-// 以下是宽松占位规则，等负责人提供 Fixture 后校正。
+// T-13 已用真实平台 URL 校正：客栈接单侧为 job.proginn.com 兼职招聘，
+// 详情 /d/<hex> 或 /job/detail/<hex>。
+// zbj_jianzhi：八戒兼职（jianzhi.zbj.com），岗位详情 /gangwei/<数字id>.html。
+// 猪八戒开发任务来源已放弃删除（2026-11-30）。
 export const SOURCE_URL_PATTERNS: Readonly<Record<KnownSourceCode, RegExp>> = {
-  // TODO(T-13): 用 source:capture 保存的真实 URL 校正（当前：proginn 域名路径含数字 ID）
-  programmer_inn: /proginn\.[^/\s]+\/(?:[^?\s]*\/)?(\d{3,})(?:[/?#]|$)/,
-  // TODO(T-17): 用 source:capture 保存的真实 URL 校正（当前：zbj.com 路径含数字 ID）
-  zbj: /^https?:\/\/(?:[^/\s]+\.)?zbj\.com\/(?:[^?\s]*\/)?(\d{4,})/,
+  programmer_inn: /^https?:\/\/job\.proginn\.com\/(?:d|job\/detail)\/([a-f0-9]{6,})(?:[/?#]|$)/,
+  zbj_jianzhi: /^https?:\/\/jianzhi\.zbj\.com\/gangwei\/(\d+)\.html/,
 };
 
-const KNOWN_SOURCES: readonly KnownSourceCode[] = ['programmer_inn', 'zbj'];
+const KNOWN_SOURCES: readonly KnownSourceCode[] = ['programmer_inn', 'zbj_jianzhi'];
 
 /** 按 programmer_inn、zbj 的顺序逐个匹配，全部不匹配返回 null */
 export function matchSourceUrl(url: string): SourceUrlMatch | null {

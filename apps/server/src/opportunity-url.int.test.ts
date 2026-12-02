@@ -18,7 +18,8 @@ import { CSRF_HEADERS, makeTestConfig, sessionCookie } from './int-helpers';
 // 匹配到来源且已登录 → 入队 collection(trigger=url) 返回 202；
 // 未识别 / 来源未启用 / 未登录 → 422 URL_NOT_COLLECTABLE（message 区分原因）。
 
-const KNOWN_URL = 'https://www.proginn.com/task/detail/668899';
+// T-13：URL 规则校正后，客栈订单 URL 为 job.proginn.com 的 /d/<hex> 形式
+const KNOWN_URL = 'https://job.proginn.com/d/668899aa2730';
 
 describe('POST /api/v1/opportunities kind=url（集成）', () => {
   let db: Db;
