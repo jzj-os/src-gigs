@@ -11,6 +11,8 @@ import { SourceAndDuplicate } from './SourceAndDuplicate';
 import { BasicInfoSection } from './BasicInfoSection';
 import { RawContentSection } from './RawContentSection';
 import { SummarySection } from './SummarySection';
+import { AiCoverageSection } from './AiCoverageSection';
+import { buildAnalysisDisplay } from './analysis-display';
 import { PlanSection } from './PlanSection';
 import { EffortSection } from './EffortSection';
 import { RisksSection } from './RisksSection';
@@ -84,6 +86,18 @@ export function OpportunityDetailPage(): React.JSX.Element {
           </Section>
           <Section title="分析摘要">
             <SummarySection latest={data.latestAnalysis} />
+          </Section>
+          <Section title="AI 能帮我做什么">
+            <AiCoverageSection
+              latest={
+                data.latestAnalysis === null
+                  ? null
+                  : buildAnalysisDisplay(
+                      data.latestAnalysis.analysis.result,
+                      data.latestAnalysis.analysis.type,
+                    )
+              }
+            />
           </Section>
           <Section title="方案">
             <PlanSection latest={data.latestAnalysis} />

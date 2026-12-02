@@ -113,6 +113,7 @@ async function runAnalysis(
     categoryByUser: payload.forceCategory !== undefined,
     score: run.score,
     summary: run.summary,
+    aiCoverage: run.aiCoverage,
     preference,
     policy,
   });
@@ -226,6 +227,7 @@ type DetailOutcome =
       readonly score: ScoreOutput;
       readonly summary: string;
       readonly analysisId: string;
+      readonly aiCoverage: number | null;
     }
   | { readonly kind: 'invalid'; readonly errorCode: string };
 
@@ -258,7 +260,13 @@ async function analyzeDetail(
   }
   const { preference, policy } = await readSettings(deps.db);
   const score = scoreDetail(opportunity, category, run.result, preference, policy);
-  return { kind: 'ok', score, summary: run.result.summary, analysisId: run.analysisId };
+  return {
+    kind: 'ok',
+    score,
+    summary: run.result.summary,
+    analysisId: run.analysisId,
+    aiCoverage: 'aiCoverage' in run.result ? (run.result.aiCoverage as number) : null,
+  };
 }
 
 function scoreDetail(

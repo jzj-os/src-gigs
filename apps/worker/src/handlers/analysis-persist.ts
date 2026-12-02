@@ -19,6 +19,8 @@ export interface PersistScoreInput {
   readonly categoryByUser: boolean;
   readonly score: ScoreOutput;
   readonly summary: string;
+  /** AI 覆盖率 0-1（development 分析才有，automation 恒为 null） */
+  readonly aiCoverage: number | null;
   readonly preference: Preference;
   readonly policy: ScoringPolicy;
 }
@@ -58,6 +60,8 @@ export async function persistScore(input: PersistScoreInput): Promise<void> {
         latestScore: score.totalScore,
         latestRecommendation: score.recommendation,
         latestHourlyCents: score.economics.hourlyNetCents,
+        latestAiCoverage:
+          input.aiCoverage === null ? null : Math.round(input.aiCoverage * 100),
         analyzedContentHash: opportunity.contentHash,
       },
     });

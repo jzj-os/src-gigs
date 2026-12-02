@@ -177,6 +177,10 @@ describe('analysis handler（集成）', () => {
       expect(opportunity.latestScore).toBeGreaterThanOrEqual(75);
       expect(opportunity.latestRecommendation).toBe('strong_yes');
       expect(opportunity.latestHourlyCents).not.toBeNull();
+      // development 分析的 aiCoverage 落库为 0-100 整数百分比
+      expect(opportunity.latestAiCoverage).not.toBeNull();
+      expect(opportunity.latestAiCoverage).toBeGreaterThanOrEqual(0);
+      expect(opportunity.latestAiCoverage).toBeLessThanOrEqual(100);
       expect(opportunity.latestScoreId).not.toBeNull();
       expect(opportunity.analyzedContentHash).toBe(opportunity.contentHash);
       expect(opportunity.analysisError).toBeNull();

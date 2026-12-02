@@ -153,6 +153,8 @@ model Opportunity {
   latestScore          Int?              @map("latest_score")
   latestRecommendation Recommendation?   @map("latest_recommendation")
   latestHourlyCents    Int?              @map("latest_hourly_cents")
+  // 最新分析的 AI 覆盖率（0-100 整数百分比，development 类分析才有）
+  latestAiCoverage     Int?              @map("latest_ai_coverage")
   analyzedContentHash  String?           @map("analyzed_content_hash")
 
   firstSeenAt          DateTime          @default(now()) @map("first_seen_at") @db.Timestamptz(3)

@@ -86,6 +86,22 @@ export function OpportunityTable({
       render: (item) => <Money cents={item.latestHourlyCents} />,
     },
     {
+      key: 'aiCoverage',
+      header: 'AI 可做',
+      render: (item) => {
+        const coverage = item.latestAiCoverage;
+        if (coverage === null) return <span className="text-neutral-300">—</span>;
+        const high = coverage >= 50;
+        return (
+          <span
+            className={`rounded px-1 py-0.5 text-xs ${high ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-500'}`}
+          >
+            AI {coverage}%
+          </span>
+        );
+      },
+    },
+    {
       key: 'deadline',
       header: '截止时间',
       render: (item) => <RelativeTime date={item.deadlineAt} />,

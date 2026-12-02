@@ -25,6 +25,7 @@ export interface OpportunityListItemDTO {
   readonly contentChanged: boolean;
   readonly createdAt: string;
   readonly tags: readonly string[];
+  readonly latestAiCoverage: number | null;
 }
 
 export interface OpportunityListResultDTO {
