@@ -8,7 +8,6 @@ import { aiModeOf } from '../../utils/opportunity-display';
 export function AiTopFive(): React.JSX.Element {
   const query = useOpportunities({
     status: ['new', 'following', 'watching'],
-    category: ['automation'],
     sort: 'score',
     page: 1,
     pageSize: 5,
@@ -25,7 +24,7 @@ export function AiTopFive(): React.JSX.Element {
   return (
     <div className="rounded-lg border border-indigo-200 bg-indigo-50">
       <div className="border-b border-indigo-100 px-3 py-2 text-sm font-medium text-indigo-700">
-        🎯 AI 机会 Top {ranked.length}（我建AI：搭个系统替你做，按机会分排序）
+        🎯 AI 机会 Top {ranked.length}（按机会分排序，聚焦这几个）
       </div>
       <ol className="divide-y divide-indigo-100">
         {ranked.map((item, index) => {
