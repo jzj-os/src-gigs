@@ -12,7 +12,7 @@ test.describe('用例 1：登录', () => {
     await page.getByRole('button', { name: '登录' }).click();
 
     await page.waitForURL('/');
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '机会流' })).toBeVisible();
   });
 
   test('错误密码显示错误信息', async ({ page }) => {

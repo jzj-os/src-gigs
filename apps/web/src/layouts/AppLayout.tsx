@@ -4,13 +4,13 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { GlobalAlertBar } from '../components/GlobalAlertBar';
 
-// 08-web.md §2：左侧固定导航（宽屏）+ 顶部全局提示条
+// 08-web.md §2：左侧固定导航（宽屏）+ 顶部全局提示条。
+// 信息架构重整（用户决策）：机会流为首页，Dashboard / 收益统计页移除，
+// 来源管理与任务中心并入后台管理。
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard' },
-  { to: '/analytics', label: '收益统计' },
-  { to: '/opportunities', label: '商机' },
-  { to: '/sources', label: '来源管理' },
-  { to: '/tasks', label: '任务中心' },
+  { to: '/', label: '机会流' },
+  { to: '/opportunities', label: '商机列表' },
+  { to: '/admin', label: '后台管理' },
   { to: '/settings', label: '设置' },
 ] as const;
 
