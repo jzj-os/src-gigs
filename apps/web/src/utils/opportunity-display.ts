@@ -8,3 +8,13 @@ export function workPeriodOfTags(tags: readonly string[]): string | null {
   const value = found.slice(prefix.length).trim();
   return value === '' ? null : value;
 }
+
+// AI 参与模式（用户需求 2026-12-02）：开发项目 = "我+AI" 协作交付；
+// 自动化兼职 = "我建 AI"——搭一个 AI 系统替我做。非这两类无模式。
+export type AiMode = '我+AI' | '我建AI';
+
+export function aiModeOf(category: string): AiMode | null {
+  if (category === 'development') return '我+AI';
+  if (category === 'automation') return '我建AI';
+  return null;
+}

@@ -20,7 +20,7 @@ describe('parseFilters', () => {
     const filters = parseFilters(
       new URLSearchParams('sort=weird&category=development&category=bogus'),
     );
-    expect(filters.sort).toBe('priority');
+    expect(filters.sort).toBe('score');
     expect(filters.category).toEqual(['development']);
   });
 

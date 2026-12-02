@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { workPeriodOfTags } from './opportunity-display';
+import { aiModeOf, workPeriodOfTags } from './opportunity-display';
 
 // 八戒兼职无发布日期，列表"发布时间"列空值时用"工作日期"标签补位（用户需求 2026-12-01）
 describe('workPeriodOfTags', () => {
@@ -16,5 +16,16 @@ describe('workPeriodOfTags', () => {
 
   it('只有冒号没有值时返回 null', () => {
     expect(workPeriodOfTags(['工作日期:'])).toBeNull();
+  });
+});
+
+describe('aiModeOf（两种 AI 参与模式，用户需求 2026-12-02）', () => {
+  it.each([
+    ['development', '我+AI'],
+    ['automation', '我建AI'],
+    ['other', null],
+    ['unknown', null],
+  ])('分类 %s → 模式 %s', (category, expected) => {
+    expect(aiModeOf(category)).toBe(expected);
   });
 });

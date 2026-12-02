@@ -9,6 +9,7 @@ import type { OpportunityListItemDTO } from '../../api/opportunities';
 import { filtersToSearchParams, parseFilters, toApiQuery } from './list-filters';
 import type { OpportunityFilters } from './list-filters';
 import { activeTabKey, findTab, OPPORTUNITY_TABS } from './opportunity-tabs';
+import { AiTopFive } from './AiTopFive';
 import { FilterBar, PAGE_SIZES } from './FilterBar';
 import { OpportunityTable } from './OpportunityTable';
 import type { OpportunityStatus } from '@os/shared';
@@ -73,6 +74,7 @@ export function OpportunityListPage(): React.JSX.Element {
           手动录入
         </Link>
       </div>
+      <AiTopFive />
       {rejectedCount > 0 && !filters.status.includes('rejected') && (
         <div className="flex items-center justify-between rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           <span>

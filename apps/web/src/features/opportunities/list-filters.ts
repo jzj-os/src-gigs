@@ -39,7 +39,7 @@ export const DEFAULT_FILTERS: OpportunityFilters = {
   recommendation: [],
   scoreMin: null,
   includeExcluded: false,
-  sort: 'priority',
+  sort: 'score',
   page: 1,
   pageSize: DEFAULT_PAGE_SIZE,
 };

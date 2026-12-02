@@ -9,7 +9,7 @@ import { BudgetText, Money } from '../../components/Money';
 import { RelativeTime } from '../../components/RelativeTime';
 import { CATEGORY_LABELS, STATUS_LABELS, sourceLabel } from '../../utils/labels';
 import { formatAbsoluteTime } from '../../utils/time';
-import { workPeriodOfTags } from '../../utils/opportunity-display';
+import { aiModeOf, workPeriodOfTags } from '../../utils/opportunity-display';
 
 export interface TableActions {
   onAnalyze: (id: string) => void;
@@ -86,17 +86,24 @@ export function OpportunityTable({
       render: (item) => <Money cents={item.latestHourlyCents} />,
     },
     {
-      key: 'aiCoverage',
-      header: 'AI 可做',
+      key: 'aiScore',
+      header: 'AI 机会分',
       render: (item) => {
-        const coverage = item.latestAiCoverage;
-        if (coverage === null) return <span className="text-neutral-300">—</span>;
-        const high = coverage >= 50;
+        const mode = aiModeOf(item.category ?? 'unknown');
+        if (item.latestScore === null) return <span className="text-neutral-300">—</span>;
+        const high = item.latestScore >= 60;
         return (
-          <span
-            className={`rounded px-1 py-0.5 text-xs ${high ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-500'}`}
-          >
-            AI {coverage}%
+          <span className="inline-flex items-center gap-1">
+            <span
+              className={`rounded px-1 py-0.5 text-xs font-medium ${high ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-600'}`}
+            >
+              {item.latestScore} 分
+            </span>
+            {mode !== null && (
+              <span className="rounded bg-indigo-50 px-1 py-0.5 text-xs text-indigo-600">
+                {mode}
+              </span>
+            )}
           </span>
         );
       },

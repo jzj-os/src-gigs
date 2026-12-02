@@ -37,7 +37,7 @@ export const RECOMMENDATION_LABELS: Record<Recommendation, string> = {
 
 export const SORT_LABELS: Record<string, string> = {
   priority: '优先级',
-  score: '分数',
+  score: 'AI 机会分',
   published: '发布时间',
   deadline: '截止时间',
 };
