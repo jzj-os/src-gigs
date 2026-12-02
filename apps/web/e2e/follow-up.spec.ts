@@ -26,8 +26,8 @@ test.describe('用例 3：筛选高分并标记重点跟进', () => {
     // 列表行状态更新
     await expect(row.getByText('重点跟进').first()).toBeVisible({ timeout: 10_000 });
 
-    // 详情时间线出现记录
-    await page.getByRole('link', { name: title }).click();
+    // 详情时间线出现记录（列表页 AI Top-5 榜与表格会出现同名链接，限定表格行内）
+    await row.getByRole('link', { name: title }).click();
     await page.waitForURL(/\/opportunities\/[0-9a-f-]{36}$/);
     await expect(page.getByText('→ 重点跟进').first()).toBeVisible({ timeout: 10_000 });
   });
