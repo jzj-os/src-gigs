@@ -104,8 +104,18 @@ async function updateExisting(
 ): Promise<Outcome> {
   const nextHash = contentHash(item);
   if (nextHash === existing.contentHash) {
-    await tx.opportunity.update({ where: { id: existing.id }, data: { lastSeenAt: now } });
-    return { created: 0, updated: 0, skipped: 1, queuedId: null };
+    // tags 是展示性元数据（如八戒兼职的工作日期要求项），随采集合并更新；
+    // 不改 contentHash，避免触发无谓的重分析
+    const tagsChanged =
+      item.tags.length !== existing.tags.length ||
+      item.tags.some((tag, i) => tag !== existing.tags[i]);
+    await tx.opportunity.update({
+      where: { id: existing.id },
+      data: { lastSeenAt: now, ...(tagsChanged ? { tags: [...item.tags] } : {}) },
+    });
+    return tagsChanged
+      ? { created: 0, updated: 1, skipped: 0, queuedId: null }
+      : { created: 0, updated: 0, skipped: 1, queuedId: null };
   }
   const update = buildMutableUpdate(existing, item);
   const updatedAnything = Object.keys(update).length > 0;
