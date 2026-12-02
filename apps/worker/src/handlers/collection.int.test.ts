@@ -400,6 +400,36 @@ describe('collection handler（集成）', () => {
     },
   );
 
+  it(
+    '列表翻页耗尽页数预算后，详情抓取仍有独立配额',
+    { timeout: 60_000 },
+    async () => {
+      // 修复前：限速器把列表页与详情页合并计数，长翻页链烧光预算后
+      // 第一条详情就被 PAGE_LIMIT_REACHED 掐断（created=0 的饥饿死循环）
+      registerAdapter(createPagedAdapter());
+      await harness.db.source.create({
+        data: {
+          code: 'paged_site',
+          name: '翻页样例来源',
+          enabled: true,
+          config: SourceConfigSchema.parse({
+            listUrls: [`${site.url}/paged?page=1`],
+            minIntervalMs: 3000,
+            maxItemsPerRun: 50,
+            maxPagesPerRun: 2, // 只够翻 2 页列表
+          }),
+        },
+      });
+
+      await handle(payload({ sourceCode: 'paged_site' }));
+
+      const task = await latestTask();
+      expect(task.status).toBe('succeeded');
+      // p1/p2 两页列表（预算内），4 条新条目的详情页不受列表预算影响
+      expect(task.itemsCreated).toBe(4);
+    },
+  );
+
   function createPagedAdapter(): SourceAdapter {
     // 页面 p1..p4，每页两条：p{N}-a / p{N}-b；p4 无下一页
     const pageItems = (page: number) =>

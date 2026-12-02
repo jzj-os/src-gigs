@@ -129,7 +129,9 @@ async function runCollection(
       headed: config.headedCollection,
       rateLimit: {
         minIntervalMs: config.minIntervalMs,
-        maxPagesPerRun: config.maxPagesPerRun,
+        // 增量采集：列表翻页与详情抓取分账——限速器上限为两者之和，
+        // 避免长翻页链把预算烧光后详情抓取被饿死（2026-12-01）
+        maxPagesPerRun: config.maxPagesPerRun + config.maxItemsPerRun,
       },
     },
     async (ctx) => {
@@ -210,6 +212,7 @@ async function collectListPages(
   knownIds: ReadonlySet<string>,
 ): Promise<RawListItem[]> {
   const items: RawListItem[] = [];
+  const budget = { listPages: 0 };
   for (const listUrl of config.listUrls) {
     const chainStoppedEarly = await collectListChain(
       adapter,
@@ -219,12 +222,13 @@ async function collectListPages(
       knownIds,
       listUrl,
       items,
+      budget,
     );
     if (chainStoppedEarly) {
       continue;
     }
-    // 链条因页数预算耗尽而中断：不再访问后续 listUrl（预算已尽）
-    if (stats.pagesVisited >= config.maxPagesPerRun) {
+    // 链条因列表页数预算耗尽而中断：不再访问后续 listUrl（预算已尽）
+    if (budget.listPages >= config.maxPagesPerRun) {
       break;
     }
   }
@@ -246,13 +250,15 @@ async function collectListChain(
   knownIds: ReadonlySet<string>,
   listUrl: string,
   items: RawListItem[],
+  budget: { listPages: number },
 ): Promise<boolean> {
   let consecutiveKnownPages = 0;
   let currentUrl: string | null = listUrl;
   try {
-    while (currentUrl !== null) {
+    while (currentUrl !== null && budget.listPages < config.maxPagesPerRun) {
       const page = await ctx.fetchHtml(currentUrl);
       stats.pagesVisited += 1;
+      budget.listPages += 1;
       const pageItems = adapter.parseList(page.html, page.url);
       items.push(...pageItems);
       // 空页与全已知页同样计入连续无新增（深页码常返回空列表，不应重置计数）
