@@ -40,6 +40,7 @@ export interface PreferenceFormValues {
   readonly autoAnalyze: boolean;
   readonly qualifiedThreshold: string;
   readonly classificationMinConfidence: string;
+  readonly profileText: string;
 }
 
 export function preferenceToFormValues(pref: Preference): PreferenceFormValues {
@@ -60,6 +61,7 @@ export function preferenceToFormValues(pref: Preference): PreferenceFormValues {
     autoAnalyze: pref.autoAnalyze,
     qualifiedThreshold: String(pref.qualifiedThreshold),
     classificationMinConfidence: String(pref.classificationMinConfidence),
+    profileText: pref.profileText,
   };
 }
 
@@ -102,6 +104,7 @@ export function formValuesToPreference(
     autoAnalyze: values.autoAnalyze,
     qualifiedThreshold,
     classificationMinConfidence,
+    profileText: values.profileText,
   });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];

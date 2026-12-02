@@ -46,6 +46,18 @@ describe('preferenceToFormValues / formValuesToPreference', () => {
     });
     expect(result.ok).toBe(false);
   });
+
+  it('profileText 往返保留：偏好表单保存不丢个人画像文本', () => {
+    const values = preferenceToFormValues(
+      PreferenceSchema.parse({ profileText: '十年后端经验，擅长爬虫与自动化' }),
+    );
+    expect(values.profileText).toBe('十年后端经验，擅长爬虫与自动化');
+    const result = formValuesToPreference(values);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.preference.profileText).toBe('十年后端经验，擅长爬虫与自动化');
+    }
+  });
 });
 
 describe('policyToFormValues / formValuesToPolicy', () => {

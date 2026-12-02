@@ -1,15 +1,35 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
+
+import type { Preference, ScoringPolicy } from '@os/shared';
 
 import { ApiError } from '../../api/client';
 import { useRescoreAll, useSaveSettings, useSettings } from '../../api/settings';
-import type { Preference, ScoringPolicy } from '@os/shared';
 import { ErrorState, SkeletonRows } from '../../components/EmptyState';
 import { PreferenceForm } from './PreferenceForm';
+import { ProfileForm } from './ProfileForm';
 import { PolicyForm } from './PolicyForm';
 import { WebhookSection } from './WebhookSection';
 
-// 08-web.md §3.7：设置页——偏好、评分策略、Webhook
+// 设置页：子 tab 由 query param 控制（/settings?tab=profile|preference|policy|webhook，
+// 默认个人画像）。
+const SETTINGS_TABS = [
+  { key: 'profile', label: '个人画像' },
+  { key: 'preference', label: '偏好' },
+  { key: 'policy', label: '评分策略' },
+  { key: 'webhook', label: 'Webhook' },
+] as const;
+
+type SettingsTab = (typeof SETTINGS_TABS)[number]['key'];
+
+function parseTab(raw: string | null): SettingsTab {
+  return SETTINGS_TABS.some((tab) => tab.key === raw) ? (raw as SettingsTab) : 'profile';
+}
+
+// 08-web.md §3.7：设置页——个人画像、偏好、评分策略、Webhook
 export function SettingsPage(): React.JSX.Element {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = parseTab(searchParams.get('tab'));
   const settings = useSettings();
   const save = useSaveSettings();
   const rescore = useRescoreAll();
@@ -23,6 +43,10 @@ export function SettingsPage(): React.JSX.Element {
         onRetry={() => void settings.refetch()}
       />
     );
+  }
+
+  function switchTab(next: SettingsTab): void {
+    setSearchParams(next === 'profile' ? {} : { tab: next }, { replace: true });
   }
 
   function handleSave(preference: Preference, policy: ScoringPolicy): void {
@@ -62,17 +86,44 @@ export function SettingsPage(): React.JSX.Element {
           </button>
         </div>
       )}
-      <PreferenceForm
-        preference={settings.data.preference}
-        saving={save.isPending}
-        onSave={(preference) => handleSave(preference, settings.data?.policy as ScoringPolicy)}
-      />
-      <PolicyForm
-        policy={settings.data.policy}
-        saving={save.isPending}
-        onSave={(policy) => handleSave(settings.data?.preference as Preference, policy)}
-      />
-      <WebhookSection />
+      <div className="flex gap-1 border-b border-neutral-200">
+        {SETTINGS_TABS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => switchTab(item.key)}
+            className={`rounded-t px-3 py-1.5 text-sm ${
+              tab === item.key
+                ? 'border border-b-0 border-neutral-200 bg-white font-medium text-blue-700'
+                : 'text-neutral-600 hover:bg-neutral-100'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'profile' && (
+        <ProfileForm
+          preference={settings.data.preference}
+          saving={save.isPending}
+          onSave={(preference) => handleSave(preference, settings.data?.policy as ScoringPolicy)}
+        />
+      )}
+      {tab === 'preference' && (
+        <PreferenceForm
+          preference={settings.data.preference}
+          saving={save.isPending}
+          onSave={(preference) => handleSave(preference, settings.data?.policy as ScoringPolicy)}
+        />
+      )}
+      {tab === 'policy' && (
+        <PolicyForm
+          policy={settings.data.policy}
+          saving={save.isPending}
+          onSave={(policy) => handleSave(settings.data?.preference as Preference, policy)}
+        />
+      )}
+      {tab === 'webhook' && <WebhookSection />}
     </div>
   );
 }
