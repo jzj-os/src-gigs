@@ -19,6 +19,8 @@ export function OpportunityListPage(): React.JSX.Element {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = parseFilters(searchParams);
   const opportunities = useOpportunities(toApiQuery(filters));
+  const rejectedView = useOpportunities({ status: ['rejected'], page: 1, pageSize: 1 });
+  const rejectedCount = rejectedView.data?.total ?? 0;
   const analyze = useAnalyzeOpportunity();
   const dashboard = useDashboard();
   const [statusTarget, setStatusTarget] = useState<{
@@ -71,6 +73,21 @@ export function OpportunityListPage(): React.JSX.Element {
           手动录入
         </Link>
       </div>
+      {rejectedCount > 0 && !filters.status.includes('rejected') && (
+        <div className="flex items-center justify-between rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <span>
+            已自动淘汰 <b>{rejectedCount}</b> 条：非软件需求（主播/带货/培训类）、预算低于目标时薪
+            等——淘汰理由见每条红字与详情决策记录
+          </span>
+          <button
+            type="button"
+            onClick={() => applyFilters({ ...filters, status: ['rejected'], page: 1 })}
+            className="shrink-0 rounded border border-amber-400 px-2 py-0.5 text-xs hover:bg-amber-100"
+          >
+            查看已淘汰
+          </button>
+        </div>
+      )}
       <div className="flex items-center gap-1 border-b border-neutral-200">
         {OPPORTUNITY_TABS.map((tab) => {
           const active = activeKey === tab.key;

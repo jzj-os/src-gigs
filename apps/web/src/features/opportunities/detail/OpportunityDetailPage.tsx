@@ -1,6 +1,8 @@
 import { useParams } from 'react-router';
 import { Link } from 'react-router';
 
+import { useState } from 'react';
+
 import { ErrorState, SkeletonRows } from '../../../components/EmptyState';
 import { StatusActions } from './StatusActions';
 import { AnalysisActions } from './AnalysisActions';
@@ -16,7 +18,7 @@ import { ScoreBreakdownSection } from './ScoreBreakdownSection';
 import { DecisionSection } from './DecisionSection';
 import { AnalysesTableSection } from './AnalysesTableSection';
 import { Section } from './Section';
-import { useOpportunity } from '../../../api/opportunities';
+import { useChangeStatus, useOpportunity } from '../../../api/opportunities';
 
 // 08-web.md §3.3：商机详情。两栏布局，左栏宽、右栏窄（窄屏堆叠）
 export function OpportunityDetailPage(): React.JSX.Element {
@@ -32,6 +34,10 @@ export function OpportunityDetailPage(): React.JSX.Element {
     return <p className="text-sm text-neutral-500">商机不存在。</p>;
   }
 
+  const [revived, setRevived] = useState(false);
+  const changeStatus = useChangeStatus();
+  const rejected = data.opportunity.status === 'rejected' && !revived;
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -42,6 +48,32 @@ export function OpportunityDetailPage(): React.JSX.Element {
           返回列表
         </Link>
       </div>
+      {rejected && (
+        <div className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <div className="flex items-center justify-between gap-3">
+            <span>
+              <b>此商机已被自动淘汰。</b>
+              {data.opportunity.prefilterReason !== null && (
+                <span className="ml-1">理由：{data.opportunity.prefilterReason}</span>
+              )}
+              （完整决策记录见下方"决策与复盘"）
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                changeStatus.mutate(
+                  { id, to: 'watching', reason: '误杀找回' },
+                  { onSuccess: () => setRevived(true) },
+                )
+              }
+              disabled={changeStatus.isPending}
+              className="shrink-0 rounded border border-red-400 px-2 py-0.5 text-xs hover:bg-red-100 disabled:opacity-50"
+            >
+              误杀？找回 → 留意中
+            </button>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-3">
           <Section title="基本信息">

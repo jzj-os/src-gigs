@@ -46,7 +46,9 @@ export function OpportunityTable({
             )}
           </div>
           {item.prefilterReason !== null && (
-            <div className="text-xs text-red-500">已排除：{item.prefilterReason}</div>
+            <div className="mt-0.5 inline-block rounded bg-red-50 px-1 py-0.5 text-xs text-red-600">
+              已排除：{item.prefilterReason}
+            </div>
           )}
         </div>
       ),
@@ -91,7 +93,17 @@ export function OpportunityTable({
     {
       key: 'status',
       header: '业务状态',
-      render: (item) => STATUS_LABELS[item.status],
+      render: (item) =>
+        item.status === 'rejected' ? (
+          <span className="inline-flex items-center gap-1">
+            <span className="rounded bg-neutral-200 px-1 py-0.5 text-xs text-neutral-600">
+              自动淘汰
+            </span>
+            {STATUS_LABELS[item.status]}
+          </span>
+        ) : (
+          STATUS_LABELS[item.status]
+        ),
     },
     {
       key: 'actions',
@@ -127,5 +139,12 @@ export function OpportunityTable({
       ),
     },
   ];
-  return <DataTable columns={columns} rows={items} rowKey={(row) => row.id} />;
+  return (
+    <DataTable
+      columns={columns}
+      rows={items}
+      rowKey={(row) => row.id}
+      rowClassName={(row) => (row.status === 'rejected' ? 'bg-neutral-50 text-neutral-400' : '')}
+    />
+  );
 }
