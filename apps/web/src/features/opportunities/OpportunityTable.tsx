@@ -90,7 +90,8 @@ export function OpportunityTable({
       header: 'AI 机会分',
       render: (item) => {
         const mode = aiModeOf(item.category ?? 'unknown');
-        if (item.latestScore === null) return <span className="text-neutral-300">—</span>;
+        if (mode === null || item.latestScore === null)
+          return <span className="text-neutral-300">—</span>;
         const high = item.latestScore >= 60;
         return (
           <span className="inline-flex items-center gap-1">

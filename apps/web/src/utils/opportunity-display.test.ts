@@ -21,11 +21,11 @@ describe('workPeriodOfTags', () => {
 
 describe('aiModeOf（两种 AI 参与模式，用户需求 2026-12-02）', () => {
   it.each([
-    ['development', '我+AI'],
     ['automation', '我建AI'],
+    ['development', null],
     ['other', null],
     ['unknown', null],
-  ])('分类 %s → 模式 %s', (category, expected) => {
+  ])('分类 %s → 模式 %s（我+AI 模式已按用户要求移除）', (category, expected) => {
     expect(aiModeOf(category)).toBe(expected);
   });
 });
