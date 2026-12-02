@@ -149,7 +149,11 @@ export function buildAnalysisContext(
           ? null
           : opportunity.detailText.slice(0, DETAIL_TEXT_MAX_LENGTH),
     },
-    preference: { skills: preference.skills, tools: preference.tools },
+    preference: {
+      skills: preference.skills,
+      tools: preference.tools,
+      profileText: preference.profileText,
+    },
     now: now.toISOString(),
     signal: new AbortController().signal,
   };

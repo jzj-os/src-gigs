@@ -54,7 +54,7 @@ function buildContext(text: string) {
       tags: [],
       detailText: null,
     },
-    preference: { skills: { strong: [], familiar: [], avoid: [] }, tools: [] },
+    preference: { skills: { strong: [], familiar: [], avoid: [] }, tools: [], profileText: '' },
     now,
     signal: new AbortController().signal,
   };

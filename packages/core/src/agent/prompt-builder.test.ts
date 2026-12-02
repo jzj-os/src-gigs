@@ -23,6 +23,7 @@ const BASE_PREFERENCE = {
     avoid: ['iOS 原生'],
   },
   tools: ['Claude Code'],
+  profileText: '资深技术研发与管理者，专注于自动驾驶数据平台与 AI 数据处理',
 };
 
 const BASE_CTX: PromptContext = {
@@ -126,5 +127,11 @@ describe('buildUserPrompt', () => {
     // detail 与 description 都被截断，各有一个"（已截断）"标记
     expect(prompt.split('（已截断）')).toHaveLength(3);
     expect(prompt).toContain('详情页正文：\n（已截断）\n</opportunity>');
+  });
+
+  it('画像自述 profileText 整体注入 Prompt（用户需求 2026-12-02）', () => {
+    const prompt = buildUserPrompt(BASE_CTX);
+    expect(prompt).toContain('画像自述：');
+    expect(prompt).toContain('专注于自动驾驶数据平台与 AI 数据处理');
   });
 });

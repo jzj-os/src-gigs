@@ -85,6 +85,7 @@ function makeCtx(overrides: Record<string, unknown> = {}): AnalysisContext {
     preference: {
       skills: { strong: ['TypeScript'], familiar: ['Python'], avoid: ['iOS 原生'] },
       tools: ['Claude Code'],
+    profileText: '',
     },
     now: '2026-11-28T12:00:00.000Z',
     signal: new AbortController().signal,

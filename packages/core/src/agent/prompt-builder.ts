@@ -18,7 +18,7 @@ export type PromptOpportunity = {
 
 export type PromptContext = {
   opportunity: PromptOpportunity;
-  preference: Pick<Preference, 'skills' | 'tools'>;
+  preference: Pick<Preference, 'skills' | 'tools' | 'profileText'>;
   now: string;
 };
 
@@ -70,6 +70,7 @@ function render(ctx: PromptContext, texts: PromptTexts): string {
     `擅长：${preference.skills.strong.join('、')}`,
     `熟悉：${preference.skills.familiar.join('、')}`,
     `不接：${preference.skills.avoid.join('、')}`,
+    ...(preference.profileText === '' ? [] : [`画像自述：${preference.profileText}`]),
     `常用 AI 工具：${preference.tools.join('、')}`,
     '',
     '## 当前时间',
