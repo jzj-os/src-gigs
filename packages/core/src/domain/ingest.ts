@@ -197,6 +197,11 @@ async function createNew(
       sourceId,
       sourceExternalId: item.externalId,
       sourceUrl: item.sourceUrl,
+      // 结论导向（用户需求 2026-12-01）：预筛排除（非重复）直接建为 rejected，
+      // 强理由在 prefilterReason，默认列表视图不再出现
+      ...(excludedReason !== null && excludedReason !== 'duplicate'
+        ? { status: 'rejected' as const }
+        : {}),
       fingerprint: fp,
       contentHash: contentHash(item),
       title: item.title,

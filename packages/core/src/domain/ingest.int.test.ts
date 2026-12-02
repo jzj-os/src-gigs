@@ -144,6 +144,21 @@ describe('ingestCollected（集成）', () => {
     expect(second.analysisStatus).toBe('queued');
   });
 
+  it('预筛排除的条目直接建为 rejected 状态（强理由淘汰，用户需求 2026-12-01）', async () => {
+    await seedCollectedSource(harness, 'zbj');
+    const item = makeCollectedItem({
+      externalId: 'ext-lowbudget',
+      budgetText: '50元',
+      budgetMinCents: 5000,
+      budgetMaxCents: 5000,
+    });
+    const stats = await ingestCollected({ ...harness.ctx, now: NOW }, 'zbj', [item]);
+    expect(stats.skipped).toBe(1);
+    const after = await getOpp(harness, 'ext-lowbudget');
+    expect(after.status).toBe('rejected');
+    expect(after.prefilterReason).toBe('budget_below_min');
+  });
+
   it('跨来源重复：标记 duplicateOfId 与 prefilterReason，计入 skipped', async () => {
     await seedCollectedSource(harness, 'zbj');
     await ingestCollected({ ...harness.ctx, now: NOW }, 'zbj', [
