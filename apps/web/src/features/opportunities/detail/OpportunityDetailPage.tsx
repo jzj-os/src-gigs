@@ -24,6 +24,8 @@ import { useChangeStatus, useOpportunity } from '../../../api/opportunities';
 export function OpportunityDetailPage(): React.JSX.Element {
   const { id = '' } = useParams();
   const detail = useOpportunity(id);
+  const [revived, setRevived] = useState(false);
+  const changeStatus = useChangeStatus();
 
   if (detail.isPending || id === '') return <SkeletonRows rows={8} />;
   if (detail.isError) {
@@ -34,8 +36,6 @@ export function OpportunityDetailPage(): React.JSX.Element {
     return <p className="text-sm text-neutral-500">商机不存在。</p>;
   }
 
-  const [revived, setRevived] = useState(false);
-  const changeStatus = useChangeStatus();
   const rejected = data.opportunity.status === 'rejected' && !revived;
 
   return (
