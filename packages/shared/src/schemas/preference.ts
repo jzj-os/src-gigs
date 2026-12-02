@@ -23,6 +23,8 @@ export const PreferenceSchema = z.object({
     })
     .prefault({}),
   tools: z.array(z.string()).default(['Claude Code', 'Pi Agent', 'Playwright']),
+  // 个人画像自述（自由文本）：整体注入分析 Prompt，让 LLM 带着完整背景评估
+  profileText: z.string().max(2000).default(''),
 
   targetHourlyCents: z.number().int().positive().default(20000), // 200 元/小时
   minBudgetCents: z.number().int().nonnegative().default(100000), // 1000 元
