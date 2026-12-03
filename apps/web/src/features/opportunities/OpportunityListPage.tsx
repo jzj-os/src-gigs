@@ -24,6 +24,10 @@ export function OpportunityListPage(): React.JSX.Element {
   const rejectedCount = rejectedView.data?.total ?? 0;
   const analyze = useAnalyzeOpportunity();
   const dashboard = useDashboard();
+  // 单一来源 tab 激活时显示漏斗：原始抓到 → AI 筛完保留 / 淘汰
+  // （必须在所有 early return 之前调用——React hooks 顺序要求）
+  const funnelSource = filters.source.length === 1 ? (filters.source[0] ?? null) : null;
+  const funnel = useFunnelStats(funnelSource);
   const [statusTarget, setStatusTarget] = useState<{
     item: OpportunityListItemDTO;
     to: OpportunityStatus;
@@ -62,9 +66,6 @@ export function OpportunityListPage(): React.JSX.Element {
   const pageCount = Math.max(1, Math.ceil(total / filters.pageSize));
   const activeKey = activeTabKey(filters.source);
   const activeTab = activeKey === null ? null : findTab(activeKey);
-  // 单一来源 tab 激活时显示漏斗：原始抓到 → AI 筛完保留 / 淘汰
-  const funnelSource = filters.source.length === 1 ? (filters.source[0] ?? null) : null;
-  const funnel = useFunnelStats(funnelSource);
 
   return (
     <div className="space-y-3">
