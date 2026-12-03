@@ -25,9 +25,19 @@ export async function seedDatabase(db: Db): Promise<void> {
     // 8s 默认会让单轮 15 条详情采完超过 3 分钟。
     boss_zhipin: SourceConfigSchema.parse({
       // 裸 jobs URL + afterListReady 点击"兼职"期望 tab（2026-12-03）：
-      // 期望 tab 才是用户求职画像匹配的 AI/软件类兼职；泛关键词搜索
-      // 命中的是店员/客服类。tab 是纯客户端状态，无 URL 可直达。
+      // 期望 tab 匹配用户求职画像的 AI/软件类兼职；tab 是纯客户端状态，
+      // 无 URL 可直达。关键词搜索走 searchKeywords（Web 端来源配置可编辑），
+      // adapter.buildSearchUrls 转成 ?query= URL，关键词页跳过 tab 点击。
       listUrls: ['https://www.zhipin.com/web/geek/jobs'],
+      searchKeywords: [
+        '兼职 算法工程师',
+        '兼职 全栈工程师',
+        '兼职 Python',
+        '兼职 Agent开发',
+        '兼职 技术合伙人',
+        '兼职 技术顾问',
+        '兼职 IT技术支持',
+      ],
       cdpEndpoint: 'http://127.0.0.1:9222',
       minIntervalMs: 5000,
     }),
@@ -44,7 +54,9 @@ export async function seedDatabase(db: Db): Promise<void> {
     const config = sourceConfigs[source.code] ?? sourceConfig;
     await db.source.upsert({
       where: { code: source.code },
-      update: {},
+      // 重新 seed 时同步配置（关键词等在 Web 端可改，seed 是开发工具，
+      // 以仓库配置为准覆盖）
+      update: { config },
       create: {
         code: source.code,
         name: source.name,

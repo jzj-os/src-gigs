@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { AppError } from '@os/core';
 
 import { createBossZhipinAdapter } from './adapter';
+import { isKeywordSearchUrl } from './selectors';
 import type { SafeContext } from '../browser/safe-context';
 
 // Boss直聘 Adapter：以 fixtures/boss_zhipin/*（2026-12 真实兼职页面快照，
@@ -243,5 +244,40 @@ describe('BossZhipinAdapter', () => {
         jobName: '招一个下班后可以来兼职的店员',
       });
     });
+  });
+});
+
+// 关键词搜索页（?query=…）：搜索本身已过滤到技术岗，不再点击"兼职"
+// 期望 tab（tab 是期望切换，会清掉关键词状态）
+describe('isKeywordSearchUrl', () => {
+  it.each([
+    ['https://www.zhipin.com/web/geek/jobs?query=%E5%85%BC%E8%81%8C%20Python', true],
+    ['https://www.zhipin.com/web/geek/jobs?city=101020100&query=%E5%85%BC%E8%81%8C', true],
+  ])('%s → true', (url) => {
+    expect(isKeywordSearchUrl(url)).toBe(true);
+  });
+
+  it.each([
+    ['https://www.zhipin.com/web/geek/jobs', false],
+    ['https://www.zhipin.com/web/geek/jobs?city=101020100', false],
+    ['https://www.zhipin.com/web/geek/jobs?query=', false],
+    ['https://www.zhipin.com/job_detail/86c9ddaae013d5770nJ93d28FVVQ.html', false],
+  ])('%s → false', (url) => {
+    expect(isKeywordSearchUrl(url)).toBe(false);
+  });
+});
+
+describe('buildSearchUrls', () => {
+  const adapter2 = createBossZhipinAdapter();
+
+  it('关键词构建为 ?query= 搜索 URL（encodeURIComponent）', () => {
+    expect(adapter2.buildSearchUrls?.(['兼职 Python', '兼职 Agent开发'])).toEqual([
+      `https://www.zhipin.com/web/geek/jobs?query=${encodeURIComponent('兼职 Python')}`,
+      `https://www.zhipin.com/web/geek/jobs?query=${encodeURIComponent('兼职 Agent开发')}`,
+    ]);
+  });
+
+  it('空数组返回空（不产生裸 URL 之外的入口）', () => {
+    expect(adapter2.buildSearchUrls?.([])).toEqual([]);
   });
 });

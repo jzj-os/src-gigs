@@ -16,6 +16,10 @@ export const SourceConfigSchema = z.object({
   // 设计扩展（boss_zhipin，2026-12-03）：风控要求用户手动启动的真实 Chrome
   // （--remote-debugging-port），采集器通过 CDP 搭车；有值 = CDP 模式。
   cdpEndpoint: z.string().url().optional(),
+  // 设计扩展（2026-12-03）：关键词搜索。Adapter 实现了 buildSearchUrls 时，
+  // 每个关键词会转成一条搜索列表入口与 listUrls 合并采集；可在 Web 端
+  // 来源配置里编辑。
+  searchKeywords: z.array(z.string().min(1)).max(50).optional(),
 });
 
 export type SourceConfig = z.infer<typeof SourceConfigSchema>;

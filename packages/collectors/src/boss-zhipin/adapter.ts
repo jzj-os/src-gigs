@@ -7,7 +7,12 @@ import { PAGE_STRUCTURE_CHANGED } from '../codes';
 import type { SafeContext } from '../browser/safe-context';
 import type { RawListItem, SourceAdapter } from '../types';
 
-import { BOSS_ZHIPIN_SELECTORS, BOSS_ZHIPIN_LIST_URL } from './selectors';
+import {
+  BOSS_ZHIPIN_SELECTORS,
+  BOSS_ZHIPIN_LIST_URL,
+  buildKeywordSearchUrl,
+  isKeywordSearchUrl,
+} from './selectors';
 
 // 职位详情 URL：https://www.zhipin.com/job_detail/<id>.html，
 // ID 为字母数字并含 - _（如 86c9ddaae013d5770nJ93d28FVVQ、2d28cd38db05b87003xz2Nu_ElJX）
@@ -167,6 +172,11 @@ export function createBossZhipinAdapter(): SourceAdapter {
     // 期望 tab 才是用户求职画像匹配的 AI/软件类兼职（客户端状态，无 URL，
     // 每次加载后都要重新点击）
     afterListReady: async (page) => {
+      // 关键词搜索页（?query=…）：搜索本身已过滤到技术岗，不点"兼职"
+      // 期望 tab（tab 是期望切换，在关键词页点击会改变过滤状态）
+      if (isKeywordSearchUrl(page.url())) {
+        return;
+      }
       // 会话检查页可能没有该 tab（未登录跳登录页），没有就跳过
       if ((await page.$(BOSS_ZHIPIN_SELECTORS.partTimeExpectTab)) === null) {
         return;
@@ -220,6 +230,8 @@ export function createBossZhipinAdapter(): SourceAdapter {
       };
     },
     collectDetail: collectJobDetail,
+    // 关键词搜索入口：来源配置 searchKeywords 的每个关键词转成 ?query= URL
+    buildSearchUrls: (keywords) => keywords.map((keyword) => buildKeywordSearchUrl(keyword)),
     // 站点不暴露发布时间，now 无需使用（publishedAt 恒为 null）
     normalize: (list, detail) => {
       const budgetText = detail.budgetText ?? list?.budgetText;

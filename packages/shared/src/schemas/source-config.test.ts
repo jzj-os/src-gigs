@@ -17,3 +17,18 @@ describe('SourceConfigSchema 的 cdpEndpoint 字段', () => {
     expect(() => SourceConfigSchema.parse({ cdpEndpoint: value })).toThrow();
   });
 });
+
+describe('SourceConfigSchema 的 searchKeywords 字段', () => {
+  it('未提供时不出现在解析结果（可选字段）', () => {
+    const config = SourceConfigSchema.parse({ listUrls: ['https://example.com/list'] });
+    expect(config.searchKeywords).toBeUndefined();
+  });
+
+  it('提供时保留关键词数组', () => {
+    const config = SourceConfigSchema.parse({
+      listUrls: ['https://example.com/list'],
+      searchKeywords: ['兼职 Python', '兼职 Agent开发'],
+    });
+    expect(config.searchKeywords).toEqual(['兼职 Python', '兼职 Agent开发']);
+  });
+});

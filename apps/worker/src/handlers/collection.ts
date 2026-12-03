@@ -21,6 +21,8 @@ import {
 } from '@os/collectors';
 import { SourceConfigSchema, type SourceConfig } from '@os/shared';
 
+import { effectiveListUrls } from './list-urls';
+
 // 06-collector.md §4：采集流程。
 // 1. 读取来源（schedule 触发时未启用或已暂停 → 结束 §4.1）
 // 2. insert collection_task(running)
@@ -218,7 +220,8 @@ async function collectListPages(
 ): Promise<RawListItem[]> {
   const items: RawListItem[] = [];
   const budget = { listPages: 0 };
-  for (const listUrl of config.listUrls) {
+  // listUrls + 关键词搜索入口（adapter.buildSearchUrls，boss_zhipin 等）
+  for (const listUrl of effectiveListUrls(adapter, config)) {
     const chainStoppedEarly = await collectListChain(
       adapter,
       ctx,

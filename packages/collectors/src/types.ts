@@ -88,4 +88,10 @@ export interface SourceAdapter {
    * URL 做 fetchHtml。
    */
   collectDetail?(ctx: SafeContext, item: RawListItem): Promise<string>;
+  /**
+   * 设计扩展（boss_zhipin，2026-12-03）：把来源配置的关键词转成搜索列表
+   * 入口（如 zhipin 的 ?query=…），采集时与 config.listUrls 合并。未实现
+   * 的 Adapter 忽略 config.searchKeywords。
+   */
+  buildSearchUrls?(keywords: readonly string[]): string[];
 }

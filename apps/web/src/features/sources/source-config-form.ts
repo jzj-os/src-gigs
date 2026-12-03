@@ -5,6 +5,7 @@ import { SourceConfigSchema, type SourceConfig } from '@os/shared';
 
 export interface SourceConfigFormValues {
   readonly listUrlsText: string;
+  readonly searchKeywordsText: string;
   readonly maxItemsPerRun: string;
   readonly maxPagesPerRun: string;
   readonly minIntervalMs: string;
@@ -19,6 +20,7 @@ export type ConfigParseResult =
 export function configToFormValues(config: SourceConfig): SourceConfigFormValues {
   return {
     listUrlsText: config.listUrls.join('\n'),
+    searchKeywordsText: (config.searchKeywords ?? []).join('\n'),
     maxItemsPerRun: String(config.maxItemsPerRun),
     maxPagesPerRun: String(config.maxPagesPerRun),
     minIntervalMs: String(config.minIntervalMs),
@@ -52,8 +54,14 @@ export function formValuesToConfig(values: SourceConfigFormValues): ConfigParseR
     return { ok: false, message: '抓取间隔须为正整数毫秒' };
   }
 
+  const searchKeywords = values.searchKeywordsText
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+
   const parsed = SourceConfigSchema.safeParse({
     listUrls,
+    ...(searchKeywords.length > 0 ? { searchKeywords } : {}),
     ...(maxItemsPerRun === null ? {} : { maxItemsPerRun }),
     ...(maxPagesPerRun === null ? {} : { maxPagesPerRun }),
     ...(minIntervalMs === null ? {} : { minIntervalMs }),

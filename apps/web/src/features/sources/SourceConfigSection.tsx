@@ -72,6 +72,17 @@ export function SourceConfigSection({
               className="w-full rounded border border-neutral-300 px-2 py-1.5 font-mono text-sm"
             />
           </label>
+          <label className="block space-y-1">
+            <span className="text-sm text-neutral-600">
+              搜索关键词（每行一个；支持的来源会转成搜索链接，如 Boss直聘）
+            </span>
+            <textarea
+              value={values.searchKeywordsText}
+              onChange={(e) => update('searchKeywordsText', e.target.value)}
+              rows={4}
+              className="w-full rounded border border-neutral-300 px-2 py-1.5 text-sm"
+            />
+          </label>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <NumberField
               label="每次采集条数"

@@ -15,6 +15,7 @@ describe('configToFormValues', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '8000',
       scheduleCron: '0 9,13,18 * * *',
+      searchKeywordsText: '',
       headedCollection: false,
     });
   });
@@ -41,6 +42,7 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '10',
       minIntervalMs: '5000',
       scheduleCron: '0 8 * * *',
+      searchKeywordsText: '',
       headedCollection: false,
     });
     expect(result.ok).toBe(true);
@@ -63,6 +65,7 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '8000',
       scheduleCron: '',
+      searchKeywordsText: '',
       headedCollection: true,
     });
     expect(result.ok).toBe(true);
@@ -76,6 +79,7 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '8000',
       scheduleCron: '0 9,13,18 * * *',
+      searchKeywordsText: '',
       headedCollection: false,
     });
     expect(result.ok).toBe(false);
@@ -89,6 +93,7 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '8000',
       scheduleCron: '',
+      searchKeywordsText: '',
       headedCollection: false,
     });
     expect(result.ok).toBe(false);
@@ -101,6 +106,7 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '1000',
       scheduleCron: '',
+      searchKeywordsText: '',
       headedCollection: false,
     });
     expect(result.ok).toBe(false);
@@ -113,6 +119,7 @@ describe('formValuesToConfig', () => {
       maxPagesPerRun: '30',
       minIntervalMs: '8000',
       scheduleCron: '',
+      searchKeywordsText: '',
       headedCollection: false,
     });
     expect(result.ok).toBe(true);
@@ -123,3 +130,42 @@ describe('formValuesToConfig', () => {
 // 类型层面确保 configToFormValues 接受 SourceConfig
 const _typeCheck: (config: SourceConfig) => unknown = configToFormValues;
 void _typeCheck;
+
+describe('searchKeywords 表单互转', () => {
+  it('configToFormValues 把关键词数组转成多行文本', () => {
+    const values = configToFormValues(
+      SourceConfigSchema.parse({
+        listUrls: ['https://example.com/list'],
+        searchKeywords: ['兼职 Python', '兼职 Agent开发'],
+      }),
+    );
+    expect(values.searchKeywordsText).toBe('兼职 Python\n兼职 Agent开发');
+  });
+
+  it('无 searchKeywords 时为空文本', () => {
+    const values = configToFormValues(
+      SourceConfigSchema.parse({ listUrls: ['https://example.com/list'] }),
+    );
+    expect(values.searchKeywordsText).toBe('');
+  });
+
+  it('formValuesToConfig 把多行文本转回关键词数组（去空行去空白）', () => {
+    const values = {
+      ...configToFormValues(SourceConfigSchema.parse({ listUrls: ['https://example.com/list'] })),
+      searchKeywordsText: '兼职 Python\n\n  兼职 Agent开发  \n',
+    };
+    const result = formValuesToConfig(values);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.config.searchKeywords).toEqual(['兼职 Python', '兼职 Agent开发']);
+  });
+
+  it('关键词全为空行时不产生 searchKeywords 字段', () => {
+    const values = {
+      ...configToFormValues(SourceConfigSchema.parse({ listUrls: ['https://example.com/list'] })),
+      searchKeywordsText: '\n  \n',
+    };
+    const result = formValuesToConfig(values);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.config.searchKeywords).toBeUndefined();
+  });
+});
