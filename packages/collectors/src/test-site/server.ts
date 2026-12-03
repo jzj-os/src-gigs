@@ -321,6 +321,37 @@ export async function startTestSite(initial?: Partial<TestSiteState>): Promise<T
 </body></html>`;
   });
 
+  // 门控列表页（2026-12-03）：每次加载后前 3 次点击有效，之后的点击
+  // 静默失效——模拟 boss_zhipin 在页面上注入安全检查后点击被屏蔽。
+  // 用于暴露"点击连续超时应刷新页面重试"的需求。
+  app.get('/gated-list', async (_request, reply) => {
+    reply.type('text/html; charset=utf-8');
+    return `
+<html><body>
+  <div data-session="ok">已登录</div>
+  <ul data-test="list">
+    <li data-test="item"><a class="job-name" data-test="job-link-7001" href="/jobs/7001.html">门控岗位7001</a></li>
+    <li data-test="item"><a class="job-name" data-test="job-link-7002" href="/jobs/7002.html">门控岗位7002</a></li>
+    <li data-test="item"><a class="job-name" data-test="job-link-7003" href="/jobs/7003.html">门控岗位7003</a></li>
+    <li data-test="item"><a class="job-name" data-test="job-link-7004" href="/jobs/7004.html">门控岗位7004</a></li>
+  </ul>
+  <script>
+    var clicksLeft = 3;
+    document.querySelectorAll('[data-test^="job-link-"]').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (clicksLeft <= 0) return;
+        clicksLeft -= 1;
+        var id = event.currentTarget.getAttribute('data-test').replace('job-link-', '');
+        setTimeout(function () {
+          window.__jobInfo = { jobName: '模拟岗位' + id, salaryDesc: '7000-8000元/月' };
+        }, 30);
+      });
+    });
+  </script>
+</body></html>`;
+  });
+
   const address = await app.listen({ port: 0, host: '127.0.0.1' });
   const port = Number(new URL(address).port);
   return {

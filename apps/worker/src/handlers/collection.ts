@@ -16,6 +16,7 @@ import {
   PAGE_LIMIT_REACHED_CODE,
   PAUSING_ERROR_CODES,
   SESSION_EXPIRED,
+  SOURCE_UNAVAILABLE,
   getAdapter,
   type BrowserManager,
 } from '@os/collectors';
@@ -305,7 +306,7 @@ async function collectInteractiveListAndDetails(
       }
     }
     itemsFound += fresh.length;
-    // 该入口 DOM 存活期间立即采详情
+    // 该入口 DOM 存活期间立即采详情；点击被安全检查屏蔽时刷新入口页重试
     const attempted = await collectDetailsForBatch(
       deps,
       adapter,
@@ -315,6 +316,9 @@ async function collectInteractiveListAndDetails(
       fresh,
       stats,
       now,
+      async () => {
+        await ctx.fetchHtml(listUrl, { scrollToBottom: false });
+      },
     );
     detailsAttempted += attempted;
     if (detailsAttempted >= config.maxItemsPerRun) {
@@ -390,6 +394,7 @@ async function collectDetailsForBatch(
   items: readonly RawListItem[],
   stats: RunStats,
   now: () => Date,
+  refreshPage?: () => Promise<void>,
 ): Promise<number> {
   const sourceId = await sourceIdOf(deps, sourceCode);
   const recent = await findRecentItems(
@@ -410,39 +415,92 @@ async function collectDetailsForBatch(
     );
   }
   let attempted = 0;
+  let refreshes = 0;
   for (const item of items) {
     if (recentIds.has(item.externalId)) {
       continue;
     }
     attempted += 1;
-    try {
-      const raw = await fetchRawDetail(adapter, ctx, stats, item);
-      const detail = adapter.parseDetail(raw, item.url);
-      const normalized = adapter.normalize(item, detail, now());
-      const s = await ingestCollected(domainCtx, sourceCode, [normalized]);
-      stats.itemsCreated += s.created;
-      stats.itemsUpdated += s.updated;
-      stats.itemsSkipped += s.skipped;
-    } catch (error) {
-      if (isPageLimitReached(error)) {
-        return attempted;
-      }
-      if (isPausingError(error)) {
-        throw error;
-      }
+    // 点击被平台安全检查静默屏蔽（_jobInfo 等待超时）时刷新入口页重试：
+    // 重新导航得到干净页面，恢复点击能力（boss_zhipin 2026-12-03 线上实测）
+    let { outcome, error } = await collectOneDetail(
+      deps,
+      adapter,
+      ctx,
+      domainCtx,
+      sourceCode,
+      item,
+      stats,
+      now,
+    );
+    if (outcome === 'retry' && refreshPage !== undefined && refreshes < MAX_DETAIL_PAGE_REFRESHES) {
+      refreshes += 1;
+      deps.log.info({ sourceCode, url: item.url }, 'collection: 详情超时，刷新入口页重试');
+      await refreshPage();
+      ({ outcome, error } = await collectOneDetail(
+        deps,
+        adapter,
+        ctx,
+        domainCtx,
+        sourceCode,
+        item,
+        stats,
+        now,
+      ));
+    }
+    if (outcome === 'page-limit') {
+      return attempted;
+    }
+    if (outcome === 'fail' || outcome === 'retry') {
       stats.detailFailed += 1;
-      deps.log.warn(
-        {
-          sourceCode,
-          url: item.url,
-          errorCode: error instanceof AppError ? error.code : 'UNKNOWN',
-          errorMessage: error instanceof Error ? error.message : String(error),
-        },
-        'collection: 单条详情失败',
-      );
+      const errorCode = error instanceof AppError ? error.code : 'UNKNOWN';
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      deps.log.warn({ sourceCode, url: item.url, errorCode, errorMessage }, 'collection: 单条详情失败');
     }
   }
   return attempted;
+}
+
+// 详情点击失败分类：page-limit = 预算耗尽正常收尾；pause = 直接上抛；
+// retry = 等待页面状态超时（刷新重试）；fail = 最终失败（计一次 detailFailed）
+type DetailOutcome = 'ok' | 'page-limit' | 'pause' | 'retry' | 'fail';
+
+// 单批刷新上限：持续被门控时不会无限刷新
+const MAX_DETAIL_PAGE_REFRESHES = 3;
+
+async function collectOneDetail(
+  deps: CollectionHandlerDeps,
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  domainCtx: DomainCtx,
+  sourceCode: string,
+  item: RawListItem,
+  stats: RunStats,
+  now: () => Date,
+): Promise<{ outcome: DetailOutcome; error?: unknown }> {
+  try {
+    const raw = await fetchRawDetail(adapter, ctx, stats, item);
+    const detail = adapter.parseDetail(raw, item.url);
+    const normalized = adapter.normalize(item, detail, now());
+    const s = await ingestCollected(domainCtx, sourceCode, [normalized]);
+    stats.itemsCreated += s.created;
+    stats.itemsUpdated += s.updated;
+    stats.itemsSkipped += s.skipped;
+    return { outcome: 'ok' };
+  } catch (error) {
+    if (isPageLimitReached(error)) {
+      return { outcome: 'page-limit' };
+    }
+    if (isPausingError(error)) {
+      throw error;
+    }
+    const errorCode = error instanceof AppError ? error.code : 'UNKNOWN';
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    if (errorCode === SOURCE_UNAVAILABLE && errorMessage.includes('等待页面状态超时')) {
+      return { outcome: 'retry', error };
+    }
+    return { outcome: 'fail', error };
+  }
 }
 
 // 设计扩展（boss_zhipin，2026-12-03）：Adapter 实现 collectDetail 时详情

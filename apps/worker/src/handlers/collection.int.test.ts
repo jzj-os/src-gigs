@@ -852,3 +852,125 @@ describe('collection handler：交互式详情 + 轮换列表（集成）', () =
     },
   );
 });
+
+// 门控页面（2026-12-03 线上实测）：boss_zhipin 会在页面上注入安全检查，
+// 之后该页面上的点击被静默屏蔽（_jobInfo 永不出现 → 等待超时）。
+// 详情点击连续超时时应刷新当前入口页并重试，而不是把整批条目点一遍全失败。
+describe('collection handler：门控页面刷新重试（集成）', () => {
+  let harness: DomainHarness;
+  let site: TestSite;
+  let profileDir: string;
+  let manager: BrowserManager;
+  let deps: CollectionHandlerDeps;
+  let handle: (p: CollectionPayload) => Promise<void>;
+
+  beforeAll(async () => {
+    harness = await createDomainHarness();
+    site = await startTestSite();
+    registerAdapter(site.adapter);
+    profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'os-gated-'));
+    manager = createBrowserManager({
+      profileDir,
+      random: () => 0,
+      sleep: async () => undefined,
+    });
+    deps = {
+      db: harness.db,
+      boss: harness.boss,
+      log: createLogger('worker-test-gated', { level: 'silent' }),
+      browserManager: manager,
+    };
+    handle = createCollectionHandler(deps);
+  });
+
+  beforeEach(async () => {
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await site.close();
+    fs.rmSync(profileDir, { recursive: true, force: true });
+    await harness.close();
+  });
+
+  async function latestTask() {
+    return harness.db.collectionTask.findFirstOrThrow({ orderBy: { startedAt: 'desc' } });
+  }
+
+  it('点击超时后刷新入口页重试，整批条目都能入库', { timeout: 240_000 }, async () => {
+    const hostname = new URL(site.url).hostname;
+    const gatedAdapter: SourceAdapter = {
+      sourceCode: 'gated_site',
+      allowedHosts: [hostname],
+      loginUrl: `${site.url}/session`,
+      loginUrlPattern: /\/session/,
+      challengeSelectors: [],
+      sessionCheckUrl: `${site.url}/gated-list`,
+      isLoggedIn: (html) => html.includes('data-session="ok"'),
+      parseList: (html) =>
+        [...html.matchAll(/data-test="job-link-(\d+)"[^>]*>门控岗位(\d+)</g)].map((m) => ({
+          externalId: m[1] ?? '',
+          url: `${site.url}/jobs/${m[1]}.html`,
+          title: `门控岗位${m[2]}`,
+        })),
+      parseDetail: (raw, pageUrl) => {
+        const info = JSON.parse(raw) as { jobName: string; salaryDesc: string };
+        const externalId = /jobs\/(\d+)\.html/.exec(pageUrl)?.[1] ?? info.jobName;
+        return {
+          externalId,
+          url: pageUrl,
+          title: info.jobName,
+          descriptionText: '模拟描述',
+          contentText: '模拟描述',
+          budgetText: info.salaryDesc,
+          sourceClosed: false,
+        };
+      },
+      normalize: (list, detail) => ({
+        externalId: detail.externalId,
+        sourceUrl: detail.url,
+        title: detail.title,
+        description: detail.descriptionText,
+        detailText: detail.contentText,
+        budgetMinCents: null,
+        budgetMaxCents: null,
+        budgetText: detail.budgetText ?? null,
+        durationDays: null,
+        publishedAt: null,
+        deadlineAt: null,
+        tags: [],
+        sourceClosed: detail.sourceClosed,
+      }),
+      parseExternalId: (url) => /jobs\/(\d+)\.html/.exec(url)?.[1] ?? null,
+      collectDetail: async (ctx, item) => {
+        await ctx.clickInPage(`a[data-test="job-link-${item.externalId}"]`);
+        const state = await ctx.waitForPageState((expected: string) => {
+          const s = (window as unknown as { __jobInfo?: { jobName?: string } }).__jobInfo;
+          return s !== null && s !== undefined && s.jobName === `模拟岗位${expected}` ? s : null;
+        }, item.externalId);
+        return JSON.stringify(state);
+      },
+    };
+    registerAdapter(gatedAdapter);
+    await harness.db.source.create({
+      data: {
+        code: 'gated_site',
+        name: '门控来源',
+        enabled: true,
+        config: SourceConfigSchema.parse({
+          listUrls: [`${site.url}/gated-list`],
+          minIntervalMs: 3000,
+          maxPagesPerRun: 30,
+        }),
+      },
+    });
+
+    await handle({ sourceCode: 'gated_site', trigger: 'manual' });
+
+    const task = await latestTask();
+    // 4 条全部入库：第 4 条在门控点击失效后，刷新页面重试成功
+    expect(task.itemsFound).toBe(4);
+    expect(task.itemsCreated).toBe(4);
+    expect(task.detailFailed).toBe(0);
+  });
+});
