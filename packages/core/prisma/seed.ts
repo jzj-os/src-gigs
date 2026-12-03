@@ -40,6 +40,8 @@ export async function seedDatabase(db: Db): Promise<void> {
       ],
       cdpEndpoint: 'http://127.0.0.1:9222',
       minIntervalMs: 5000,
+      // 8 个列表入口（兼职 tab + 7 关键词）轮流交错采详情，单条点击受限速
+      maxItemsPerRun: 40,
     }),
   };
 

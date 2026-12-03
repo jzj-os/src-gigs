@@ -22,7 +22,7 @@ import {
 import { SourceConfigSchema, type SourceConfig } from '@os/shared';
 
 import { groupNewItemsByPage } from './detail-pages';
-import { effectiveListUrls } from './list-urls';
+import { effectiveListUrls, interleaveByEntry } from './list-urls';
 
 // 06-collector.md §4：采集流程。
 // 1. 读取来源（schedule 触发时未启用或已暂停 → 结束 §4.1）
@@ -235,12 +235,13 @@ async function collectListPages(
   stats: RunStats,
   knownIds: ReadonlySet<string>,
 ): Promise<{ items: RawListItem[]; listUrlByExternalId: Map<string, string> }> {
-  const items: RawListItem[] = [];
+  const perEntry: RawListItem[][] = [];
   const listUrlByExternalId = new Map<string, string>();
   const budget = { listPages: 0 };
   // listUrls + 关键词搜索入口（adapter.buildSearchUrls，boss_zhipin 等）
   for (const listUrl of effectiveListUrls(adapter, config)) {
-    const before = items.length;
+    const entryItems: RawListItem[] = [];
+    const before = 0;
     const chainStoppedEarly = await collectListChain(
       adapter,
       ctx,
@@ -248,16 +249,17 @@ async function collectListPages(
       stats,
       knownIds,
       listUrl,
-      items,
+      entryItems,
       budget,
     );
     // 记录条目归属的列表页（交互式详情需要导航回原页面点击卡片）
-    for (let i = before; i < items.length; i += 1) {
-      const item = items[i];
-      if (item !== undefined && !listUrlByExternalId.has(item.externalId)) {
+    for (const item of entryItems) {
+      if (!listUrlByExternalId.has(item.externalId)) {
         listUrlByExternalId.set(item.externalId, listUrl);
       }
     }
+    perEntry.push(entryItems);
+    void before;
     if (chainStoppedEarly) {
       continue;
     }
@@ -267,7 +269,7 @@ async function collectListPages(
     }
   }
   const unique = new Map<string, RawListItem>();
-  for (const item of items) {
+  for (const item of interleaveByEntry(perEntry)) {
     if (!unique.has(item.externalId)) {
       unique.set(item.externalId, item);
     }
@@ -348,10 +350,21 @@ async function collectDetails(
     );
   }
   const groups = groupNewItemsByPage(items, listUrlByExternalId, recentIds);
+  let currentPageUrl: string | null = null;
   for (const group of groups) {
-    // 交互式详情：条目不在当前页面时先导航回归属列表页
-    if (group.listUrl !== null && adapter.collectDetail !== undefined && group.items.length > 0) {
-      await ctx.fetchHtml(group.listUrl, { scrollToBottom: false });
+    // 交互式详情：条目不在当前页面时先导航回归属列表页。已在目标页面时
+    // 不再导航——推荐流每次加载内容会轮换，重新导航反而让已发现条目
+    // 从 DOM 消失（点击全部超时）
+    if (
+      group.listUrl !== null &&
+      adapter.collectDetail !== undefined &&
+      group.items.length > 0
+    ) {
+      currentPageUrl ??= await ctx.evalInPage(() => location.href);
+      if (group.listUrl !== currentPageUrl) {
+        await ctx.fetchHtml(group.listUrl, { scrollToBottom: false });
+        currentPageUrl = group.listUrl;
+      }
     }
     for (const item of group.items) {
       try {

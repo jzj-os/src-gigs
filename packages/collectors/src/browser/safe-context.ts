@@ -42,9 +42,9 @@ const DEFAULT_WAIT_TIMEOUT_MS = 10_000;
 const READY_SELECTOR_TIMEOUT_MS = 15_000;
 const STATE_POLL_INTERVAL_MS = 100;
 // scrollForFullList：单轮滚动后的稳定判定轮数与轮数上限（zhipin 实测
-// 每轮 +15 条左右，12 轮已覆盖 6 页 90 条）
+// 每轮 +15 条；用户要求默认滚动 5 页 ≈ 75 条/入口，2026-12-03）
 const SCROLL_SETTLE_ROUNDS = 2;
-const SCROLL_MAX_ROUNDS = 12;
+const SCROLL_MAX_ROUNDS = 5;
 
 export function createSafeContext(
   page: CollectPage,
