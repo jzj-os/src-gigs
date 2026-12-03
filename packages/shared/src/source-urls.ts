@@ -1,7 +1,7 @@
 // 06-collector.md §8：URL → 来源与外部 ID 的匹配规则。
 // server 不能 import collectors，所以规则放在 shared，Adapter 也引用这份规则。
 
-export type KnownSourceCode = 'programmer_inn' | 'zbj_jianzhi';
+export type KnownSourceCode = 'programmer_inn' | 'zbj_jianzhi' | 'boss_zhipin';
 
 export interface SourceUrlMatch {
   readonly sourceCode: KnownSourceCode;
@@ -13,12 +13,14 @@ export interface SourceUrlMatch {
 // 详情 /d/<hex> 或 /job/detail/<hex>。
 // zbj_jianzhi：八戒兼职（jianzhi.zbj.com），岗位详情 /gangwei/<数字id>.html。
 // 猪八戒开发任务来源已放弃删除（2026-11-30）。
+// boss_zhipin：Boss直聘（www.zhipin.com），职位详情 /job_detail/<字母数字id>.html。
 export const SOURCE_URL_PATTERNS: Readonly<Record<KnownSourceCode, RegExp>> = {
   programmer_inn: /^https?:\/\/job\.proginn\.com\/(?:d|job\/detail)\/([a-f0-9]{6,})(?:[/?#]|$)/,
   zbj_jianzhi: /^https?:\/\/jianzhi\.zbj\.com\/gangwei\/(\d+)\.html/,
+  boss_zhipin: /^https?:\/\/(?:www\.)?zhipin\.com\/job_detail\/([0-9a-zA-Z]+)\.html/,
 };
 
-const KNOWN_SOURCES: readonly KnownSourceCode[] = ['programmer_inn', 'zbj_jianzhi'];
+const KNOWN_SOURCES: readonly KnownSourceCode[] = ['programmer_inn', 'zbj_jianzhi', 'boss_zhipin'];
 
 /** 按 programmer_inn、zbj 的顺序逐个匹配，全部不匹配返回 null */
 export function matchSourceUrl(url: string): SourceUrlMatch | null {

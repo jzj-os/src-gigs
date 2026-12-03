@@ -9,6 +9,8 @@ export default tseslint.config(
       'packages/core/src/generated/**',
       // Agent worktree 与本地辅助文件不参与 lint
       '.claude/**',
+      // 运行时数据（含真实浏览器 profile），不参与 lint
+      'data/**',
     ],
   },
   ...tseslint.configs.recommended,

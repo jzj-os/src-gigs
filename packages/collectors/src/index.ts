@@ -8,6 +8,7 @@ export {
   createBrowserManager,
   SOURCE_IN_USE,
   ADAPTER_NOT_FOUND,
+  BROWSER_NOT_RUNNING,
   type BrowserManager,
   type BrowserManagerOptions,
   type WithContextOptions,

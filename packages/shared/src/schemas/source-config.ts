@@ -13,6 +13,9 @@ export const SourceConfigSchema = z.object({
   // 设计扩展（T-17 验证结论）：猪八戒风控对 headless 指纹必拦，
   // 允许按来源配置有头采集；默认仍为无头。
   headedCollection: z.boolean().default(false),
+  // 设计扩展（boss_zhipin，2026-12-03）：风控要求用户手动启动的真实 Chrome
+  // （--remote-debugging-port），采集器通过 CDP 搭车；有值 = CDP 模式。
+  cdpEndpoint: z.string().url().optional(),
 });
 
 export type SourceConfig = z.infer<typeof SourceConfigSchema>;
