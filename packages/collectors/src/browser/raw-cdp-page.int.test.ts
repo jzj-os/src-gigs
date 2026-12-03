@@ -114,6 +114,22 @@ describe('RawCdpPage（集成）', () => {
     }
   });
 
+  it('同一 URL 重复 goto（采集流程的会话检查 + 列表抓取）都能完成', async () => {
+    const page = await newPage();
+    try {
+      const url = `${site.url}/list`;
+      await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+      const first = await page.content();
+      // 第二次导航 URL 不变，不能依赖 URL 变化判断加载完成
+      await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+      expect(page.url()).toBe(url);
+      expect(await page.content()).toContain('data-test="list"');
+      expect(first).toContain('data-test="list"');
+    } finally {
+      await page.close();
+    }
+  });
+
   it('close 关闭自己创建的 target，不关闭浏览器', async () => {
     const page = await newPage();
     await page.goto(`${site.url}/list`, { waitUntil: 'load', timeout: 30_000 });

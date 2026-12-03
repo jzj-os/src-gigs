@@ -1,6 +1,7 @@
 import { AppError } from '@os/core';
 
 import { BROWSER_NOT_RUNNING } from '../codes';
+import { SOURCE_UNAVAILABLE } from './guards';
 import type { CollectPage, CollectPageHandle, CollectPageResponse } from './collect-page';
 
 export interface RawCdpBrowser {
@@ -14,7 +15,7 @@ const CDP_CALL_TIMEOUT_MS = 30_000;
 const PAGE_POLL_INTERVAL_MS = 200;
 
 type JsonRpcResponse = { id: number; result?: unknown; error?: { message: string } };
-type JsonRpcEvent = { method: string; params?: Record<string, unknown> };
+type JsonRpcEvent = { method: string; params?: Record<string, unknown>; sessionId?: string };
 
 interface WsSocket {
   send(data: string): void;
@@ -43,7 +44,24 @@ class CdpConnection {
         this.pending.get(msg.id)?.(msg.result);
         this.pending.delete(msg.id);
       }
+      if (typeof msg.method === 'string') {
+        for (const listener of this.eventListeners) {
+          listener(msg.method, msg.params ?? {}, msg.sessionId);
+        }
+      }
     });
+  }
+
+  private readonly eventListeners = new Set<
+    (method: string, params: Record<string, unknown>, sessionId?: string) => void
+  >();
+
+  /** 订阅 CDP 事件（所有会话），返回取消订阅函数 */
+  onEvent(
+    listener: (method: string, params: Record<string, unknown>, sessionId?: string) => void,
+  ): () => void {
+    this.eventListeners.add(listener);
+    return () => this.eventListeners.delete(listener);
   }
 
   async call(
@@ -104,21 +122,35 @@ class RawCdpPage implements CollectPage {
     url: string,
     options: { waitUntil: 'load'; timeout: number },
   ): Promise<CollectPageResponse | null> {
-    const previousUrl = this.currentUrl;
-    await this.connection.call('Page.navigate', { url }, this.sessionId);
-    // 先等 URL 离开旧地址（跨文档导航开始），再等 readyState complete
-    const deadline = Date.now() + options.timeout;
-    while (Date.now() < deadline) {
-      const href = await this.evalString('location.href');
-      this.currentUrl = href;
-      if (href !== previousUrl && (await this.evalString('document.readyState')) === 'complete') {
-        // load 之后客户端脚本仍会继续改 DOM（SPA 渲染），稍作缓冲
-        await this.waitForTimeout(PAGE_POLL_INTERVAL_MS * 3);
-        return null;
-      }
-      await this.waitForTimeout(PAGE_POLL_INTERVAL_MS);
+    // 等待本会话的 load 事件：采集流程会对同一 URL 连续导航（会话检查
+    // 与列表抓取），不能用"URL 是否变化"判断加载完成
+    const loadFired = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        off();
+        reject(new Error('页面加载超时'));
+      }, options.timeout);
+      const off = this.connection.onEvent((method, _params, sessionId) => {
+        if (method === 'Page.loadEventFired' && sessionId === this.sessionId) {
+          clearTimeout(timer);
+          off();
+          resolve();
+        }
+      });
+    });
+    try {
+      await this.connection.call('Page.navigate', { url }, this.sessionId);
+      await loadFired;
+    } catch (error) {
+      throw new AppError(
+        SOURCE_UNAVAILABLE,
+        `页面加载失败：${error instanceof Error ? error.message : String(error)}`,
+        { retryable: true },
+      );
     }
-    throw new AppError('SOURCE_UNAVAILABLE', `页面加载超时：${url}`, { retryable: true });
+    this.currentUrl = url;
+    // load 之后客户端脚本仍会继续改 DOM（SPA 渲染），稍作缓冲
+    await this.waitForTimeout(PAGE_POLL_INTERVAL_MS * 3);
+    return null;
   }
 
   url(): string {
@@ -225,9 +257,13 @@ class RawCdpPage implements CollectPage {
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   if (!response.ok) {
-    throw new AppError(BROWSER_NOT_RUNNING, '调试浏览器未运行，请先手动启动该来源的调试浏览器后重试', {
-      retryable: true,
-    });
+    throw new AppError(
+      BROWSER_NOT_RUNNING,
+      '调试浏览器未运行，请先手动启动该来源的调试浏览器后重试',
+      {
+        retryable: true,
+      },
+    );
   }
   return (await response.json()) as T;
 }
@@ -244,14 +280,16 @@ export function createRawCdpBrowser(endpoint: string): RawCdpBrowser {
     if (connection !== null) return connection;
     let version: { webSocketDebuggerUrl?: string };
     try {
-      version = await fetchJson<{ webSocketDebuggerUrl?: string }>(
-        `${endpoint}/json/version`,
-      );
+      version = await fetchJson<{ webSocketDebuggerUrl?: string }>(`${endpoint}/json/version`);
     } catch (error) {
       if (error instanceof AppError) throw error;
-      throw new AppError(BROWSER_NOT_RUNNING, '调试浏览器未运行，请先手动启动该来源的调试浏览器后重试', {
-        retryable: true,
-      });
+      throw new AppError(
+        BROWSER_NOT_RUNNING,
+        '调试浏览器未运行，请先手动启动该来源的调试浏览器后重试',
+        {
+          retryable: true,
+        },
+      );
     }
     if (version.webSocketDebuggerUrl === undefined) {
       throw new AppError(BROWSER_NOT_RUNNING, '调试浏览器未开放调试端口', { retryable: true });
@@ -271,15 +309,21 @@ export function createRawCdpBrowser(endpoint: string): RawCdpBrowser {
         );
       } catch (error) {
         if (error instanceof AppError) throw error;
-        throw new AppError(BROWSER_NOT_RUNNING, '调试浏览器未运行，请先手动启动该来源的调试浏览器后重试', {
-          retryable: true,
-        });
+        throw new AppError(
+          BROWSER_NOT_RUNNING,
+          '调试浏览器未运行，请先手动启动该来源的调试浏览器后重试',
+          {
+            retryable: true,
+          },
+        );
       }
       targets.push(created.id);
       const attached = (await cdp.call('Target.attachToTarget', {
         targetId: created.id,
         flatten: true,
       })) as { sessionId: string };
+      // 事件（Page.loadEventFired）需要 Page 域；刻意不启用 Runtime 域
+      await cdp.call('Page.enable', {}, attached.sessionId);
       return new RawCdpPage(cdp, created.id, attached.sessionId);
     },
 
