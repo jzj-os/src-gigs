@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SourceConfigSchema } from '@os/shared';
 import type { SourceAdapter } from '@os/collectors';
 
-import { effectiveListUrls, interleaveByEntry } from './list-urls';
+import { effectiveListUrls } from './list-urls';
 
 const BASE_CONFIG = SourceConfigSchema.parse({ listUrls: ['https://example.com/list'] });
 
@@ -49,24 +49,5 @@ describe('effectiveListUrls', () => {
     const urls = effectiveListUrls(adapter, config);
     expect(new Set(urls).size).toBe(urls.length);
     expect(urls).toEqual(['https://example.com/list', 'https://example.com/list?key=Python']);
-  });
-});
-
-// 多入口条目交错：若按入口顺序拼接，第一个入口会独占 maxItemsPerRun
-// 配额（boss_zhipin 兼职 tab 一页就有 30+ 条，关键词条目永远轮不到）
-describe('interleaveByEntry', () => {
-  it('按入口轮流交错（每轮取各入口下一条）', () => {
-    const mk = (id: string) => ({ externalId: id, url: `https://e.com/${id}`, title: id });
-    const a = [mk('a1'), mk('a2'), mk('a3')];
-    const b = [mk('b1'), mk('b2')];
-    const c = [mk('c1')];
-    const mixed = interleaveByEntry([a, b, c]);
-    expect(mixed.map((i) => i.externalId)).toEqual(['a1', 'b1', 'c1', 'a2', 'b2', 'a3']);
-  });
-
-  it('空入口被跳过', () => {
-    const mk = (id: string) => ({ externalId: id, url: `https://e.com/${id}`, title: id });
-    expect(interleaveByEntry([[], [mk('x')], []]).map((i) => i.externalId)).toEqual(['x']);
-    expect(interleaveByEntry([])).toEqual([]);
   });
 });

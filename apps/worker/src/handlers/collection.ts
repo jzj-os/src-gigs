@@ -21,8 +21,7 @@ import {
 } from '@os/collectors';
 import { SourceConfigSchema, type SourceConfig } from '@os/shared';
 
-import { groupNewItemsByPage } from './detail-pages';
-import { effectiveListUrls, interleaveByEntry } from './list-urls';
+import { effectiveListUrls } from './list-urls';
 
 // 06-collector.md §4：采集流程。
 // 1. 读取来源（schedule 触发时未启用或已暂停 → 结束 §4.1）
@@ -146,25 +145,27 @@ async function runCollection(
         return;
       }
       const knownIds = await findAllExternalIds(deps.db, await sourceIdOf(deps, sourceCode));
-      const { items, listUrlByExternalId } = await collectListPages(
-        adapter,
-        ctx,
-        config,
-        stats,
-        knownIds,
-      );
-      stats.itemsFound = items.length;
-      await collectDetails(
-        deps,
-        adapter,
-        ctx,
-        domainCtx,
-        sourceCode,
-        items,
-        listUrlByExternalId,
-        stats,
-        now,
-      );
+      if (adapter.collectDetail !== undefined) {
+        // 交互式详情（boss_zhipin）：列表是轮换流（每次加载内容不同），
+        // 详情必须在该入口 DOM 存活期间立即采集——先抓完所有列表再回头
+        // 点击时，重新导航会让已发现条目从 DOM 消失（点击全部超时）
+        const { itemsFound } = await collectInteractiveListAndDetails(
+          adapter,
+          ctx,
+          config,
+          stats,
+          knownIds,
+          deps,
+          domainCtx,
+          sourceCode,
+          now,
+        );
+        stats.itemsFound = itemsFound;
+      } else {
+        const items = await collectListPages(adapter, ctx, config, stats, knownIds);
+        stats.itemsFound = items.length;
+        await collectDetails(deps, adapter, ctx, domainCtx, sourceCode, items, stats, now);
+      }
     },
   );
   return stats;
@@ -234,15 +235,58 @@ async function collectListPages(
   config: SourceConfig,
   stats: RunStats,
   knownIds: ReadonlySet<string>,
-): Promise<{ items: RawListItem[]; listUrlByExternalId: Map<string, string> }> {
-  const perEntry: RawListItem[][] = [];
-  const listUrlByExternalId = new Map<string, string>();
+): Promise<RawListItem[]> {
+  const items: RawListItem[] = [];
   const budget = { listPages: 0 };
   // listUrls + 关键词搜索入口（adapter.buildSearchUrls，boss_zhipin 等）
   for (const listUrl of effectiveListUrls(adapter, config)) {
-    const entryItems: RawListItem[] = [];
-    const before = 0;
     const chainStoppedEarly = await collectListChain(
+      adapter,
+      ctx,
+      config,
+      stats,
+      knownIds,
+      listUrl,
+      items,
+      budget,
+    );
+    if (chainStoppedEarly) {
+      continue;
+    }
+    // 链条因列表页数预算耗尽：不再访问后续 listUrl（预算已尽）
+    if (budget.listPages >= config.maxPagesPerRun) {
+      break;
+    }
+  }
+  const unique = new Map<string, RawListItem>();
+  for (const item of items) {
+    if (!unique.has(item.externalId)) {
+      unique.set(item.externalId, item);
+    }
+  }
+  return [...unique.values()].slice(0, config.maxItemsPerRun);
+}
+
+// 交互式详情适配器（boss_zhipin）：逐入口"列表 → 立即点详情"。条目跨
+// 入口去重（seen）；详情点击计入 maxItemsPerRun 配额，达到上限提前收工。
+async function collectInteractiveListAndDetails(
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  config: SourceConfig,
+  stats: RunStats,
+  knownIds: ReadonlySet<string>,
+  deps: CollectionHandlerDeps,
+  domainCtx: DomainCtx,
+  sourceCode: string,
+  now: () => Date,
+): Promise<{ itemsFound: number }> {
+  const seen = new Set<string>();
+  let itemsFound = 0;
+  let detailsAttempted = 0;
+  const budget = { listPages: 0 };
+  for (const listUrl of effectiveListUrls(adapter, config)) {
+    const entryItems: RawListItem[] = [];
+    await collectListChain(
       adapter,
       ctx,
       config,
@@ -252,30 +296,32 @@ async function collectListPages(
       entryItems,
       budget,
     );
-    // 记录条目归属的列表页（交互式详情需要导航回原页面点击卡片）
+    // 跨入口去重
+    const fresh: RawListItem[] = [];
     for (const item of entryItems) {
-      if (!listUrlByExternalId.has(item.externalId)) {
-        listUrlByExternalId.set(item.externalId, listUrl);
+      if (!seen.has(item.externalId)) {
+        seen.add(item.externalId);
+        fresh.push(item);
       }
     }
-    perEntry.push(entryItems);
-    void before;
-    if (chainStoppedEarly) {
-      continue;
-    }
-    // 链条因列表页数预算耗尽而中断：不再访问后续 listUrl（预算已尽）
-    if (budget.listPages >= config.maxPagesPerRun) {
+    itemsFound += fresh.length;
+    // 该入口 DOM 存活期间立即采详情
+    const attempted = await collectDetailsForBatch(
+      deps,
+      adapter,
+      ctx,
+      domainCtx,
+      sourceCode,
+      fresh,
+      stats,
+      now,
+    );
+    detailsAttempted += attempted;
+    if (detailsAttempted >= config.maxItemsPerRun) {
       break;
     }
   }
-  const unique = new Map<string, RawListItem>();
-  for (const item of interleaveByEntry(perEntry)) {
-    if (!unique.has(item.externalId)) {
-      unique.set(item.externalId, item);
-    }
-  }
-  const deduped = [...unique.values()].slice(0, config.maxItemsPerRun);
-  return { items: deduped, listUrlByExternalId };
+  return { itemsFound };
 }
 
 /** 跟随单条 listUrl 的翻页链；返回 true 表示因早停结束（预算未耗尽） */
@@ -327,10 +373,24 @@ async function collectDetails(
   domainCtx: DomainCtx,
   sourceCode: string,
   items: readonly RawListItem[],
-  listUrlByExternalId: ReadonlyMap<string, string>,
   stats: RunStats,
   now: () => Date,
 ): Promise<void> {
+  await collectDetailsForBatch(deps, adapter, ctx, domainCtx, sourceCode, items, stats, now);
+}
+
+// 逐条抓取详情并入库（一批条目共用当前页面）。已知条目（recent 24h）
+// 跳过只更新 lastSeen；返回实际尝试详情点击的条数。
+async function collectDetailsForBatch(
+  deps: CollectionHandlerDeps,
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  domainCtx: DomainCtx,
+  sourceCode: string,
+  items: readonly RawListItem[],
+  stats: RunStats,
+  now: () => Date,
+): Promise<number> {
   const sourceId = await sourceIdOf(deps, sourceCode);
   const recent = await findRecentItems(
     deps.db,
@@ -349,44 +409,40 @@ async function collectDetails(
       now(),
     );
   }
-  const groups = groupNewItemsByPage(items, listUrlByExternalId, recentIds);
-  let currentPageUrl: string | null = null;
-  for (const group of groups) {
-    // 交互式详情：条目不在当前页面时先导航回归属列表页。已在目标页面时
-    // 不再导航——推荐流每次加载内容会轮换，重新导航反而让已发现条目
-    // 从 DOM 消失（点击全部超时）
-    if (
-      group.listUrl !== null &&
-      adapter.collectDetail !== undefined &&
-      group.items.length > 0
-    ) {
-      currentPageUrl ??= await ctx.evalInPage(() => location.href);
-      if (group.listUrl !== currentPageUrl) {
-        await ctx.fetchHtml(group.listUrl, { scrollToBottom: false });
-        currentPageUrl = group.listUrl;
-      }
+  let attempted = 0;
+  for (const item of items) {
+    if (recentIds.has(item.externalId)) {
+      continue;
     }
-    for (const item of group.items) {
-      try {
-        const raw = await fetchRawDetail(adapter, ctx, stats, item);
-        const detail = adapter.parseDetail(raw, item.url);
-        const normalized = adapter.normalize(item, detail, now());
-        const s = await ingestCollected(domainCtx, sourceCode, [normalized]);
-        stats.itemsCreated += s.created;
-        stats.itemsUpdated += s.updated;
-        stats.itemsSkipped += s.skipped;
-      } catch (error) {
-        if (isPageLimitReached(error)) {
-          return;
-        }
-        if (isPausingError(error)) {
-          throw error;
-        }
-        stats.detailFailed += 1;
-        deps.log.warn({ sourceCode, url: item.url }, 'collection: 单条详情失败');
+    attempted += 1;
+    try {
+      const raw = await fetchRawDetail(adapter, ctx, stats, item);
+      const detail = adapter.parseDetail(raw, item.url);
+      const normalized = adapter.normalize(item, detail, now());
+      const s = await ingestCollected(domainCtx, sourceCode, [normalized]);
+      stats.itemsCreated += s.created;
+      stats.itemsUpdated += s.updated;
+      stats.itemsSkipped += s.skipped;
+    } catch (error) {
+      if (isPageLimitReached(error)) {
+        return attempted;
       }
+      if (isPausingError(error)) {
+        throw error;
+      }
+      stats.detailFailed += 1;
+      deps.log.warn(
+        {
+          sourceCode,
+          url: item.url,
+          errorCode: error instanceof AppError ? error.code : 'UNKNOWN',
+          errorMessage: error instanceof Error ? error.message : String(error),
+        },
+        'collection: 单条详情失败',
+      );
     }
   }
+  return attempted;
 }
 
 // 设计扩展（boss_zhipin，2026-12-03）：Adapter 实现 collectDetail 时详情

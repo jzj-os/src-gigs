@@ -260,6 +260,39 @@ export async function startTestSite(initial?: Partial<TestSiteState>): Promise<T
 </body></html>`;
   });
 
+  // 轮换列表页（2026-12-03）：每次 GET 返回不同 job id——模拟 boss_zhipin
+  // 兼职 tab 这类"每次加载内容都轮换"的推荐流。用于暴露"列表阶段与详情
+  // 阶段分离、详情阶段重新导航导致条目从 DOM 消失"的缺陷。
+  let rotatingCounter = 100;
+  app.get('/rotating-list', async (_request, reply) => {
+    rotatingCounter += 1;
+    const base = rotatingCounter * 10;
+    reply.type('text/html; charset=utf-8');
+    return `
+<html><body>
+  <div data-session="ok">已登录</div>
+  <ul data-test="list">
+    <li data-test="item"><a data-test="job-link-${base + 1}" href="/jobs/${base + 1}.html">轮换岗位${base + 1}</a></li>
+    <li data-test="item"><a data-test="job-link-${base + 2}" href="/jobs/${base + 2}.html">轮换岗位${base + 2}</a></li>
+  </ul>
+  <script>
+    document.querySelectorAll('[data-test^="job-link-"]').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        var id = event.currentTarget.getAttribute('data-test').replace('job-link-', '');
+        setTimeout(function () {
+          window.__jobInfo = {
+            jobName: '模拟岗位' + id,
+            salaryDesc: '7000-8000元/月',
+            postDescription: '模拟描述' + id,
+          };
+        }, 30);
+      });
+    });
+  </script>
+</body></html>`;
+  });
+
   const address = await app.listen({ port: 0, host: '127.0.0.1' });
   const port = Number(new URL(address).port);
   return {

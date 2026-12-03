@@ -716,3 +716,139 @@ describe('collection handler（集成）', () => {
     expect(task.itemsCreated).toBe(0);
   });
 });
+
+// 交互式详情 + 轮换列表（2026-12-03）：boss_zhipin 的列表是"每次加载内容
+// 都轮换"的推荐流/搜索结果，详情靠点击当前 DOM 里的卡片。列表阶段与详情
+// 阶段分离时，详情阶段重新导航会让已发现条目从 DOM 消失（点击全部超时）。
+// 正确行为：每个入口的详情必须在其列表 DOM 存活期内立即采集。
+describe('collection handler：交互式详情 + 轮换列表（集成）', () => {
+  let harness: DomainHarness;
+  let site: TestSite;
+  let profileDir: string;
+  let manager: BrowserManager;
+  let deps: CollectionHandlerDeps;
+  let handle: (p: CollectionPayload) => Promise<void>;
+
+  beforeAll(async () => {
+    harness = await createDomainHarness();
+    site = await startTestSite();
+    registerAdapter(site.adapter);
+    profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'os-rotating-'));
+    manager = createBrowserManager({
+      profileDir,
+      random: () => 0,
+      sleep: async () => undefined,
+    });
+    deps = {
+      db: harness.db,
+      boss: harness.boss,
+      log: createLogger('worker-test-rotating', { level: 'silent' }),
+      browserManager: manager,
+    };
+    handle = createCollectionHandler(deps);
+  });
+
+  beforeEach(async () => {
+    await harness.reset();
+  });
+
+  afterAll(async () => {
+    await site.close();
+    fs.rmSync(profileDir, { recursive: true, force: true });
+    await harness.close();
+  });
+
+  async function latestTask() {
+    return harness.db.collectionTask.findFirstOrThrow({ orderBy: { startedAt: 'desc' } });
+  }
+
+  function makeRotatingAdapter(baseUrl: string): SourceAdapter {
+    const hostname = new URL(baseUrl).hostname;
+    return {
+      sourceCode: 'rotating_site',
+      allowedHosts: [hostname],
+      loginUrl: `${baseUrl}/session`,
+      loginUrlPattern: /\/session/,
+      challengeSelectors: [],
+      // 会话检查用列表页本身（避免 /session 的 URL 命中 loginUrlPattern）
+      sessionCheckUrl: `${baseUrl}/rotating-list`,
+      isLoggedIn: (html) => html.includes('data-session="ok"'),
+      parseList: (html) =>
+        [...html.matchAll(/data-test="job-link-(\d+)"[^>]*>轮换岗位(\d+)</g)].map((m) => ({
+          externalId: m[1] ?? '',
+          url: `${baseUrl}/jobs/${m[1]}.html`,
+          title: `轮换岗位${m[2]}`,
+        })),
+      parseDetail: (raw, pageUrl) => {
+        const info = JSON.parse(raw) as { jobName: string; salaryDesc: string };
+        const externalId = /jobs\/(\d+)\.html/.exec(pageUrl)?.[1] ?? info.jobName;
+        return {
+          externalId,
+          url: pageUrl,
+          title: info.jobName,
+          descriptionText: '模拟描述',
+          contentText: '模拟描述',
+          budgetText: info.salaryDesc,
+          sourceClosed: false,
+        };
+      },
+      normalize: (list, detail) => ({
+        externalId: detail.externalId,
+        sourceUrl: detail.url,
+        title: detail.title,
+        description: detail.descriptionText,
+        detailText: detail.contentText,
+        budgetMinCents: null,
+        budgetMaxCents: null,
+        budgetText: detail.budgetText ?? null,
+        durationDays: null,
+        publishedAt: null,
+        deadlineAt: null,
+        tags: [],
+        sourceClosed: detail.sourceClosed,
+      }),
+      parseExternalId: (url) => /jobs\/(\d+)\.html/.exec(url)?.[1] ?? null,
+      collectDetail: async (ctx, item) => {
+        await ctx.clickInPage(`a[data-test="job-link-${item.externalId}"]`);
+        const state = await ctx.waitForPageState((expected: string) => {
+          const s = (window as unknown as { __jobInfo?: { jobName?: string } }).__jobInfo;
+          return s !== null && s !== undefined && s.jobName === `模拟岗位${expected}` ? s : null;
+        }, item.externalId);
+        return JSON.stringify(state);
+      },
+    };
+  }
+
+  it(
+    '每个入口的详情在其列表 DOM 存活期内采集（轮换列表不能因重新导航丢失条目）',
+    { timeout: 180_000 },
+    async () => {
+      registerAdapter(makeRotatingAdapter(site.url));
+      await harness.db.source.create({
+        data: {
+          code: 'rotating_site',
+          name: '轮换来源',
+          enabled: true,
+          config: SourceConfigSchema.parse({
+            // 两个入口指向同一轮换路由（query 不同）：每次 GET 内容都不同
+            listUrls: [`${site.url}/rotating-list`, `${site.url}/rotating-list?entry=2`],
+            minIntervalMs: 3000,
+            maxPagesPerRun: 30,
+          }),
+        },
+      });
+
+      await handle({ sourceCode: 'rotating_site', trigger: 'manual' });
+
+      const task = await latestTask();
+      // 两个入口各发现 2 条：4 条都必须成功入库，详情失败应为 0
+      expect(task.itemsFound).toBe(4);
+      expect(task.detailFailed).toBe(0);
+      expect(task.itemsCreated).toBe(4);
+      const opportunities = await harness.db.opportunity.findMany({
+        where: { source: { code: 'rotating_site' } },
+      });
+      expect(opportunities).toHaveLength(4);
+    },
+  );
+});
