@@ -1,5 +1,6 @@
 import type { NormalizedOpportunity } from '@os/shared';
 
+import type { CollectPage } from './browser/collect-page';
 import type { SafeContext } from './browser/safe-context';
 
 // 06-collector.md §3：Adapter 接口，原样定义。
@@ -64,6 +65,13 @@ export interface SourceAdapter {
    * fetchHtml 返回内容前反复滚动到底部，直到页面高度连续稳定。
    */
   readonly scrollForFullList?: boolean;
+  /**
+   * 设计扩展（boss_zhipin，2026-12-03）：列表加载后、滚动前执行的自定义
+   * 交互（点击"兼职"期望 tab——它只存在于客户端状态，无 URL，且泛"兼职"
+   * 关键词搜索命中的是店员/客服类兼职，不是用户求职期望匹配的 AI/软件类
+   * 兼职）。未声明不执行任何交互。
+   */
+  afterListReady?(page: CollectPage): Promise<void>;
   /**
    * 设计扩展（boss_zhipin，2026-12-03）：详情数据无法通过直接导航 URL
    * 获取（URL 会被平台弹回列表），由 Adapter 在当前页面交互采集

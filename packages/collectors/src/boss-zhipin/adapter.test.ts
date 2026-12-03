@@ -19,7 +19,7 @@ function readFixture(name: string): string {
 
 const LIST_HTML = readFixture('list-jianzhi.html');
 const JOB_INFO_JSON = readFixture('detail-jobinfo.json');
-const LIST_URL = 'https://www.zhipin.com/web/geek/jobs?city=101020100&query=兼职';
+const LIST_URL = 'https://www.zhipin.com/web/geek/jobs';
 const DETAIL_URL = 'https://www.zhipin.com/job_detail/86c9ddaae013d5770nJ93d28FVVQ.html';
 const NOW = new Date('2026-12-03T04:00:00.000Z');
 
@@ -60,7 +60,7 @@ describe('BossZhipinAdapter', () => {
     });
 
     it.each([
-      'https://www.zhipin.com/web/geek/jobs?city=101020100&query=兼职',
+      'https://www.zhipin.com/web/geek/jobs?city=101020100&query=whatever',
       'https://www.zhipin.com/job_detail/abc123', // 缺 .html
       'https://www.zhipin.com/job_detail/.html', // 空 ID
       'https://example.com/job_detail/abc123.html',

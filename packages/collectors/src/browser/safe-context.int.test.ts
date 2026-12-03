@@ -16,6 +16,8 @@ import {
 import { createBrowserManager, type BrowserManager } from './browser-manager';
 import { startTestSite, type TestSite } from '../test-site/server';
 import { registerAdapter } from '../adapters';
+import type { CollectPage } from './collect-page';
+import type { SourceAdapter } from '../types';
 
 // 06 §2.1/§2.2：fetchHtml = 白名单检查 → 限速等待 → goto → 安全检测。
 // 限速等待用注入的假 sleep 记录，不真实等待。
@@ -152,4 +154,65 @@ describe('SafeContext.fetchHtml（集成）', () => {
     );
     expect(result.html).toContain('data-test="list"');
   });
+
+  it(
+    'afterListReady 钩子在 readySelector 之后、返回内容之前执行',
+    { timeout: 60_000 },
+    async () => {
+      const adapter = createFilterListAdapter(site.url);
+      registerAdapter(adapter);
+      const manager = createManager();
+      const result = await manager.withContext(adapter.sourceCode, { headed: false }, (ctx) =>
+        ctx.fetchHtml(`${site.url}/filter-list`),
+      );
+      // 钩子点击了期望 tab：返回的 HTML 是过滤后的列表，不是默认推荐列表
+      expect(result.html).toContain('兼职岗位B');
+      expect(result.html).not.toContain('推荐岗位A');
+    },
+  );
 });
+
+// 最小 Adapter：readySelector 等列表条目渲染，afterListReady 点击期望 tab
+//（模拟 boss_zhipin 的"点 tab → 异步换列表"流程）
+function createFilterListAdapter(siteUrl: string): SourceAdapter {
+  const clickTab = async (page: CollectPage): Promise<void> => {
+    await page.click('[data-test="expect-tab"]');
+    await page.waitForFunction(
+      () => document.querySelector('[data-test="expect-tab"]')?.classList.contains('active') === true,
+      undefined,
+      { polling: 200, timeout: 5000 },
+    );
+  };
+  return {
+    sourceCode: 'filter_test_site',
+    allowedHosts: [new URL(siteUrl).hostname],
+    loginUrl: `${siteUrl}/login`,
+    loginUrlPattern: /data-session="ok"/,
+    sessionCheckUrl: `${siteUrl}/filter-list`,
+    challengeSelectors: [],
+    isLoggedIn: () => true,
+    parseExternalId: () => null,
+    readySelector: '[data-test="item"]',
+    afterListReady: clickTab,
+    parseList: () => [],
+    parseNextPageUrl: () => null,
+    parseDetail: () => {
+      throw new Error('测试不触达详情');
+    },
+    normalize: (list, detail) => ({
+      externalId: detail.externalId,
+      sourceUrl: detail.url,
+      title: detail.title,
+      description: detail.descriptionText ?? '',
+      detailText: detail.contentText ?? '',
+      budgetMinCents: null,
+      budgetMaxCents: null,
+      budgetText: detail.budgetText ?? null,
+      durationDays: null,
+      publishedAt: null,
+      deadlineAt: null,
+      tags: detail.tags ?? [],
+      sourceClosed: detail.sourceClosed,
+    }),
+  };
+}

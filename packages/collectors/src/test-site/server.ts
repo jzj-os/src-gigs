@@ -139,6 +139,29 @@ export async function startTestSite(initial?: Partial<TestSiteState>): Promise<T
 </body></html>`;
   });
 
+  // afterListReady 钩子测试：点击期望 tab 后列表异步替换为过滤结果
+  //（模拟 boss_zhipin 点击"兼职"期望 tab）
+  app.get('/filter-list', async (_request, reply) => {
+    reply.type('text/html; charset=utf-8');
+    return `
+<html><body>
+  <div data-session="ok">已登录</div>
+  <button data-test="expect-tab">兼职</button>
+  <ul data-test="list">
+    <li data-test="item">推荐岗位A</li>
+  </ul>
+  <script>
+    document.querySelector('[data-test="expect-tab"]').addEventListener('click', function () {
+      setTimeout(function () {
+        document.querySelector('[data-test="list"]').innerHTML =
+          '<li data-test="item">兼职岗位B</li>';
+        document.querySelector('[data-test="expect-tab"]').classList.add('active');
+      }, 100);
+    });
+  </script>
+</body></html>`;
+  });
+
   // SafeContext 页面交互测试：点击按钮后异步写入 window 状态并显示面板
   //（模拟 boss_zhipin 的"点击卡片 → 面板 + window._jobInfo"流程）
   app.get('/interact', async (_request, reply) => {

@@ -83,6 +83,9 @@ export function createSafeContext(
         loginUrlPattern: adapter.loginUrlPattern,
       });
       await waitReadySelector(page, adapter);
+      if (adapter.afterListReady !== undefined) {
+        await adapter.afterListReady(page);
+      }
       if (opts.scrollToBottom === true) {
         await scrollPage(page);
       }

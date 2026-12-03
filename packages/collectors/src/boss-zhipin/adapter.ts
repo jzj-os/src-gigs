@@ -160,6 +160,33 @@ export function createBossZhipinAdapter(): SourceAdapter {
     // 滚动加载（无翻页 URL），fetchHtml 滚到底部加载全部条目
     readySelector: BOSS_ZHIPIN_SELECTORS.listItemCard,
     scrollForFullList: true,
+    // 加载后点击"兼职"期望 tab：泛关键词搜索命中的是店员/客服类兼职，
+    // 期望 tab 才是用户求职画像匹配的 AI/软件类兼职（客户端状态，无 URL，
+    // 每次加载后都要重新点击）
+    afterListReady: async (page) => {
+      // 会话检查页可能没有该 tab（未登录跳登录页），没有就跳过
+      if ((await page.$(BOSS_ZHIPIN_SELECTORS.partTimeExpectTab)) === null) {
+        return;
+      }
+      const alreadyActive = await page.evaluate(
+        () => document.querySelector('div.part-time-expect')?.classList.contains('active') === true,
+      );
+      if (!alreadyActive) {
+        await page.click(BOSS_ZHIPIN_SELECTORS.partTimeExpectTab);
+        // 列表异步替换：等 tab 高亮 + 卡片重新渲染
+        await page.waitForFunction(
+          () =>
+            document.querySelector('div.part-time-expect')?.classList.contains('active') === true,
+          undefined,
+          { polling: 200, timeout: 10000 },
+        );
+        await page.waitForSelector(BOSS_ZHIPIN_SELECTORS.listItemCard, {
+          state: 'attached',
+          timeout: 10000,
+        });
+        await page.waitForTimeout(1000);
+      }
+    },
     // 公开列表页含职位卡片即视为会话正常（未登录会被拦截看不到卡片）
     isLoggedIn: (html) => BOSS_ZHIPIN_SELECTORS.listItemCardPattern.test(html),
     parseList: (html, pageUrl) => {
