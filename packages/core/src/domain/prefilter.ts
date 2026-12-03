@@ -9,6 +9,14 @@ export interface PrefilterResult {
 export type RuleCategory = NonNullable<PrefilterResult['ruleCategory']>;
 
 const MIN_RULE_CATEGORY_HITS = 2;
+// 时薪制预算标记（boss_zhipin 兼职："200-400元/时"、"每小时 50 元"）。
+// 时薪数值远小于项目制预算，按最低预算（月/项目口径）比较会误杀高时薪
+// 好活，须改按目标时薪比较。
+const HOURLY_BUDGET_PATTERN = /(元?\s*\/\s*时|元\s*\/\s*小时|每小时|\/h\b)/i;
+
+export function isHourlyBudget(budgetText: string | null): boolean {
+  return budgetText !== null && HOURLY_BUDGET_PATTERN.test(budgetText);
+}
 
 function containsKeyword(text: string, keywords: readonly string[]): number {
   const lower = text.toLowerCase();
@@ -23,8 +31,12 @@ export function prefilter(o: NormalizedOpportunity, pref: Preference, now: Date)
   if (containsKeyword(titleAndDescription, pref.excludeKeywords) > 0) {
     return { excludedReason: 'excluded_keyword', ruleCategory: null };
   }
-  if (o.budgetMaxCents !== null && o.budgetMaxCents < pref.minBudgetCents) {
-    return { excludedReason: 'budget_below_min', ruleCategory: null };
+  if (o.budgetMaxCents !== null) {
+    // 时薪制按目标时薪比较，项目制按最低预算比较
+    const floorCents = isHourlyBudget(o.budgetText) ? pref.targetHourlyCents : pref.minBudgetCents;
+    if (o.budgetMaxCents < floorCents) {
+      return { excludedReason: 'budget_below_min', ruleCategory: null };
+    }
   }
   if (o.sourceClosed) {
     return { excludedReason: 'source_closed', ruleCategory: null };

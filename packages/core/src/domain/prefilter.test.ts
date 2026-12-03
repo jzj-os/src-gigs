@@ -72,6 +72,35 @@ describe('prefilter', () => {
     expect(result.excludedReason).toBe('budget_below_min');
   });
 
+  // boss_zhipin 兼职大量是时薪制（"200-400元/时"），时薪数值远小于项目制
+  // 预算下限（¥1000），按最低预算比较会把高时薪好活全部误杀——时薪制改按
+  // 目标时薪（preference.targetHourlyCents）比较
+  it('时薪制预算上限低于目标时薪时排除为 budget_below_min', () => {
+    const result = prefilter(
+      makeNormalized({
+        budgetMinCents: 2000,
+        budgetMaxCents: 3000,
+        budgetText: '20-30元/时',
+      }),
+      pref,
+      NOW,
+    );
+    expect(result.excludedReason).toBe('budget_below_min');
+  });
+
+  it('时薪制预算上限达到目标时薪时不误杀（不按最低预算比较）', () => {
+    const result = prefilter(
+      makeNormalized({
+        budgetMinCents: 20000,
+        budgetMaxCents: 40000,
+        budgetText: '200-400元/时',
+      }),
+      pref,
+      NOW,
+    );
+    expect(result.excludedReason).toBeNull();
+  });
+
   it('预算上限为 null 时不触发预算排除', () => {
     expect(
       prefilter(makeNormalized({ budgetMaxCents: null }), pref, NOW).excludedReason,
