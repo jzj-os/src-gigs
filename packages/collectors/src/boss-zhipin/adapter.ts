@@ -156,8 +156,10 @@ export function createBossZhipinAdapter(): SourceAdapter {
     // 同 zbj：无独立验证码选择器，风控关键词由 guards 覆盖
     challengeSelectors: [],
     sessionCheckUrl: BOSS_ZHIPIN_LIST_URL,
-    // 列表页由前端渲染，fetchHtml 等卡片出现后再取内容
+    // 列表页由前端渲染，fetchHtml 等卡片出现后再取内容；
+    // 滚动加载（无翻页 URL），fetchHtml 滚到底部加载全部条目
     readySelector: BOSS_ZHIPIN_SELECTORS.listItemCard,
+    scrollForFullList: true,
     // 公开列表页含职位卡片即视为会话正常（未登录会被拦截看不到卡片）
     isLoggedIn: (html) => BOSS_ZHIPIN_SELECTORS.listItemCardPattern.test(html),
     parseList: (html, pageUrl) => {

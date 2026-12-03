@@ -160,6 +160,33 @@ export async function startTestSite(initial?: Partial<TestSiteState>): Promise<T
 </body></html>`;
   });
 
+  // 滚动加载测试：body 滚动接近底部时追加条目（模拟 boss_zhipin 列表）
+  app.get('/infinite-list', async (_request, reply) => {
+    reply.type('text/html; charset=utf-8');
+    return `
+<html><body style="height:3000px">
+  <div data-session="ok">已登录</div>
+  <ul data-test="list">
+    <li data-test="item">条目1</li>
+    <li data-test="item">条目2</li>
+    <li data-test="item">条目3</li>
+  </ul>
+  <script>
+    var next = 4;
+    window.addEventListener('scroll', function () {
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 50 && next <= 8) {
+        var li = document.createElement('li');
+        li.setAttribute('data-test', 'item');
+        li.textContent = '条目' + next;
+        document.querySelector('[data-test="list"]').appendChild(li);
+        next += 1;
+        document.body.style.height = (3000 + (next - 3) * 800) + 'px';
+      }
+    });
+  </script>
+</body></html>`;
+  });
+
   // readySelector 测试：load 事件后 2 秒才渲染出目标元素
   app.get('/lazy', async (_request, reply) => {
     reply.type('text/html; charset=utf-8');

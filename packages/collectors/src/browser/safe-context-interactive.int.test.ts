@@ -24,6 +24,7 @@ describe('SafeContext 页面交互（集成）', () => {
     profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'os-safe-ctx-int-'));
     registerAdapter(site.adapter);
     registerAdapter(lazyAdapter(site));
+    registerAdapter(scrollAdapter(site));
     manager = createBrowserManager({ profileDir, random: () => 0, sleep: async () => undefined });
   });
 
@@ -99,6 +100,17 @@ describe('SafeContext 页面交互（集成）', () => {
     );
     expect(result.html).toContain('data-test="lazy-ready"');
   });
+
+  it(
+    'scrollForFullList 的 Adapter 在 fetchHtml 时滚动加载全部条目',
+    { timeout: 60_000 },
+    async () => {
+      const result = await manager.withContext('scroll_site', { headed: false }, (ctx) =>
+        ctx.fetchHtml(`${site.url}/infinite-list`),
+      );
+      expect(result.html).toContain('条目8');
+    },
+  );
 });
 
 /** test_site 的副本，额外声明 readySelector（客户端延迟渲染页面） */
@@ -107,5 +119,14 @@ function lazyAdapter(site: TestSite): SourceAdapter {
     ...site.adapter,
     sourceCode: 'lazy_site',
     readySelector: '[data-test="lazy-ready"]',
+  };
+}
+
+/** test_site 的副本，额外声明 scrollForFullList（滚动加载全部条目） */
+function scrollAdapter(site: TestSite): SourceAdapter {
+  return {
+    ...site.adapter,
+    sourceCode: 'scroll_site',
+    scrollForFullList: true,
   };
 }

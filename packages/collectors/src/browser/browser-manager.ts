@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { chromium, type Browser } from 'playwright';
+import { chromium } from 'playwright';
 
 import { AppError } from '@os/core';
 
 import { getAdapter } from '../adapters';
 import type { SourceAdapter } from '../types';
 import { createSafeContext, type SafeContext } from './safe-context';
+import { createRawCdpBrowser } from './raw-cdp-page';
 import {
   createRateLimiter,
   type RateLimiter,
@@ -20,11 +21,10 @@ import {
 // timezoneId Asia/Shanghai，默认 UA、不注入任何脚本。
 // 同来源进程内互斥；profile 被其他进程占用时抛可读错误。
 // 设计扩展（boss_zhipin，2026-12-03）：WithContextOptions.cdpEndpoint
-// 有值时不启动本地浏览器，改为 connectOverCDP 搭车用户手动启动的
-// 调试浏览器（不创建 profile、不关不重启外部浏览器进程）。
+// 有值时不启动本地浏览器，改用裸 CDP 搭车用户手动启动的调试浏览器
+// （不创建 profile、不关不重启外部浏览器进程）。
 export const SOURCE_IN_USE = 'SOURCE_IN_USE';
 export const ADAPTER_NOT_FOUND = 'ADAPTER_NOT_FOUND';
-export const BROWSER_NOT_RUNNING = 'BROWSER_NOT_RUNNING';
 
 export interface BrowserManagerOptions {
   /** BROWSER_PROFILE_DIR（config.browserProfileDir） */
@@ -93,33 +93,26 @@ async function openContext(
   }
 }
 
-// CDP 连接超时：端点未监听时 TCP 会立刻拒绝，超时只兜底半开连接
-const CDP_CONNECT_TIMEOUT_MS = 10_000;
-
+// CDP 搭车模式（2026-12-03 真机验证结论）：Playwright 的 connectOverCDP
+// 会对每个页面启用 Runtime 域，zhipin 客户端 JS 检测到后把页面跳到
+// about:blank，采集无法进行。改用裸 CDP WebSocket（只启用 Page 域），
+// 行为已用真机验证：列表加载、点击卡片、读 _jobInfo 均正常。
 async function openCdpContext(
   endpoint: string,
   adapter: SourceAdapter,
   limiter: RateLimiter,
 ): Promise<OpenContext> {
-  let browser: Browser;
+  const raw = createRawCdpBrowser(endpoint);
   try {
-    browser = await chromium.connectOverCDP(endpoint, { timeout: CDP_CONNECT_TIMEOUT_MS });
-  } catch {
-    throw new AppError(
-      BROWSER_NOT_RUNNING,
-      '调试浏览器未运行，请先手动启动该来源的调试浏览器后重试',
-      { retryable: true },
-    );
+    const page = await raw.newPage();
+    return {
+      safe: createSafeContext(page, adapter, limiter),
+      close: () => raw.close(),
+    };
+  } catch (error) {
+    await raw.close().catch(() => undefined);
+    throw error;
   }
-  const [existingContext] = browser.contexts();
-  const context = existingContext ?? (await browser.newContext());
-  const [firstPage] = await context.pages();
-  const page = firstPage ?? (await context.newPage());
-  return {
-    safe: createSafeContext(page, adapter, limiter),
-    // connectOverCDP 得到的 browser.close() 只断开连接，不关闭外部浏览器
-    close: () => browser.close(),
-  };
 }
 
 export function createBrowserManager(options: BrowserManagerOptions): BrowserManager {

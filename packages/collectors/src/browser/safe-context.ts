@@ -1,8 +1,7 @@
-import type { Page } from 'playwright';
-
 import { AppError } from '@os/core';
 
 import type { SourceAdapter } from '../types';
+import type { CollectPage } from './collect-page';
 import { SOURCE_UNAVAILABLE, UNEXPECTED_REDIRECT, evaluateGuards, hostOf } from './guards';
 import type { RateLimiter } from './rate-limit';
 
@@ -42,9 +41,13 @@ const CLICK_TIMEOUT_MS = 15_000;
 const DEFAULT_WAIT_TIMEOUT_MS = 10_000;
 const READY_SELECTOR_TIMEOUT_MS = 15_000;
 const STATE_POLL_INTERVAL_MS = 100;
+// scrollForFullList：单轮滚动后的稳定判定轮数与轮数上限（zhipin 实测
+// 每轮 +15 条左右，12 轮已覆盖 6 页 90 条）
+const SCROLL_SETTLE_ROUNDS = 2;
+const SCROLL_MAX_ROUNDS = 12;
 
 export function createSafeContext(
-  page: Page,
+  page: CollectPage,
   adapter: SourceAdapter,
   limiter: RateLimiter,
 ): SafeContext {
@@ -82,6 +85,9 @@ export function createSafeContext(
       await waitReadySelector(page, adapter);
       if (opts.scrollToBottom === true) {
         await scrollPage(page);
+      }
+      if (adapter.scrollForFullList === true) {
+        await scrollUntilSettled(page);
       }
       return { url: finalUrl, html: await page.content() };
     },
@@ -141,7 +147,7 @@ export function createSafeContext(
   };
 }
 
-async function waitReadySelector(page: Page, adapter: SourceAdapter): Promise<void> {
+async function waitReadySelector(page: CollectPage, adapter: SourceAdapter): Promise<void> {
   if (adapter.readySelector === undefined) {
     return;
   }
@@ -157,7 +163,10 @@ async function waitReadySelector(page: Page, adapter: SourceAdapter): Promise<vo
   }
 }
 
-async function findChallengeSelector(page: Page, adapter: SourceAdapter): Promise<string | null> {
+async function findChallengeSelector(
+  page: CollectPage,
+  adapter: SourceAdapter,
+): Promise<string | null> {
   for (const selector of adapter.challengeSelectors) {
     if ((await page.$(selector)) !== null) {
       return selector;
@@ -166,11 +175,39 @@ async function findChallengeSelector(page: Page, adapter: SourceAdapter): Promis
   return null;
 }
 
-async function scrollPage(page: Page): Promise<void> {
+async function scrollPage(page: CollectPage): Promise<void> {
   await page.evaluate(() => {
     window.scrollTo(0, document.body.scrollHeight);
   });
   await page.waitForTimeout(SCROLL_SETTLE_MS);
+}
+
+// 滚动加载（zhipin 列表）：每轮滚 body + 所有大高差内部容器到底，
+// 页面高度连续 SCROLL_SETTLE_ROUNDS 轮不变即认为到底。
+async function scrollUntilSettled(page: CollectPage): Promise<void> {
+  let lastHeight = -1;
+  let stableRounds = 0;
+  for (
+    let round = 0;
+    round < SCROLL_MAX_ROUNDS && stableRounds < SCROLL_SETTLE_ROUNDS;
+    round += 1
+  ) {
+    await page.evaluate(() => {
+      window.scrollTo(0, document.body.scrollHeight);
+      const candidates = Array.from(document.querySelectorAll('*')).filter(
+        (el) => el.scrollHeight > el.clientHeight + 100 && el.clientHeight > 200,
+      ) as HTMLElement[];
+      for (const el of candidates) el.scrollTop = el.scrollHeight;
+    });
+    await page.waitForTimeout(SCROLL_SETTLE_MS);
+    const height = await page.evaluate(() => document.body.scrollHeight);
+    if (height === lastHeight) {
+      stableRounds += 1;
+    } else {
+      stableRounds = 0;
+    }
+    lastHeight = height;
+  }
 }
 
 function describeNavError(error: unknown): string {

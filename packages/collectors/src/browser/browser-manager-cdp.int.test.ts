@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppError } from '@os/core';
 
-import { BROWSER_NOT_RUNNING, SOURCE_IN_USE, createBrowserManager } from './browser-manager';
+import { SOURCE_IN_USE, createBrowserManager } from './browser-manager';
+import { BROWSER_NOT_RUNNING } from '../codes';
 import { startTestSite, type TestSite } from '../test-site/server';
 import { registerAdapter } from '../adapters';
 

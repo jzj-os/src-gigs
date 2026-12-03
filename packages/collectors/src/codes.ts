@@ -3,6 +3,8 @@
 // 这里是解析与流程层使用的错误码。
 export const PAGE_STRUCTURE_CHANGED = 'PAGE_STRUCTURE_CHANGED';
 export const PAGE_LIMIT_REACHED = 'PAGE_LIMIT_REACHED';
+/** CDP 搭车模式：调试浏览器未运行（可重试，先启动浏览器） */
+export const BROWSER_NOT_RUNNING = 'BROWSER_NOT_RUNNING';
 
 /** 06 §6：不可重试、需要暂停来源的错误码（顺序即设计文档表格顺序） */
 export const PAUSING_ERROR_CODES = [

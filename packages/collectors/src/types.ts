@@ -60,6 +60,11 @@ export interface SourceAdapter {
    */
   readonly readySelector?: string;
   /**
+   * 设计扩展（boss_zhipin，2026-12-03）：列表页滚动加载（无翻页 URL）。
+   * fetchHtml 返回内容前反复滚动到底部，直到页面高度连续稳定。
+   */
+  readonly scrollForFullList?: boolean;
+  /**
    * 设计扩展（boss_zhipin，2026-12-03）：详情数据无法通过直接导航 URL
    * 获取（URL 会被平台弹回列表），由 Adapter 在当前页面交互采集
    * （点击卡片 → 等待面板 → 读取页面全局状态），返回交给 parseDetail
