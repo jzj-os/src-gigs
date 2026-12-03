@@ -357,7 +357,11 @@ describe('collection handler（集成）', () => {
         ...manager,
         withContext: (code, options, fn) => {
           calls.push({ cdpEndpoint: options.cdpEndpoint });
-          return manager.withContext(code, options, fn);
+          // 只验证端点透传：剥掉 cdpEndpoint 后走普通有头路径访问本地模拟站点，
+          // 避免 CI 环境没有真实调试浏览器导致失败
+          const { cdpEndpoint: _ignored, ...rest } = options;
+          void _ignored;
+          return manager.withContext(code, rest, fn);
         },
       };
       await harness.db.source.update({
