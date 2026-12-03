@@ -38,7 +38,8 @@ export async function seedDatabase(db: Db): Promise<void> {
         '兼职 IT技术支持',
       ],
       cdpEndpoint: 'http://127.0.0.1:9222',
-      minIntervalMs: 5000,
+      // 10s 间隔：连续 5s 点击多次触发安全验证（2026-12-03 实测），放宽降低风控频率
+      minIntervalMs: 10000,
       // 用户要求：每个入口滚动 5 页（约 75 条）全量入库（2026-12-03）。
       // 8 入口 ≈ 600 条；导航+点击都计入预算，首轮全量约 1-1.5 小时，
       // 稳态增量只剩新增条目需要点击，很快
