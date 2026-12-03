@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { useDashboard } from '../../api/dashboard';
-import { useAnalyzeOpportunity, useOpportunities } from '../../api/opportunities';
+import { useAnalyzeOpportunity, useFunnelStats, useOpportunities } from '../../api/opportunities';
 import { ErrorState, EmptyState, SkeletonRows } from '../../components/EmptyState';
 import { StatusChangeDialog } from '../../components/StatusChangeDialog';
 import type { OpportunityListItemDTO } from '../../api/opportunities';
@@ -62,6 +62,9 @@ export function OpportunityListPage(): React.JSX.Element {
   const pageCount = Math.max(1, Math.ceil(total / filters.pageSize));
   const activeKey = activeTabKey(filters.source);
   const activeTab = activeKey === null ? null : findTab(activeKey);
+  // 单一来源 tab 激活时显示漏斗：原始抓到 → AI 筛完保留 / 淘汰
+  const funnelSource = filters.source.length === 1 ? (filters.source[0] ?? null) : null;
+  const funnel = useFunnelStats(funnelSource);
 
   return (
     <div className="space-y-3">
@@ -75,6 +78,13 @@ export function OpportunityListPage(): React.JSX.Element {
         </Link>
       </div>
       <AiTopFive />
+      {funnelSource !== null && funnel.data !== undefined && (
+        <div className="rounded border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700">
+          <b>{activeTab?.label ?? funnelSource}</b>　原始抓到 <b>{funnel.data.total}</b> 条， AI
+          筛完剩 <b className="text-green-700">{funnel.data.kept}</b> 条 （淘汰{' '}
+          <b className="text-red-600">{funnel.data.rejected}</b> 条）
+        </div>
+      )}
       {rejectedCount > 0 && !filters.status.includes('rejected') && (
         <div className="flex items-center justify-between rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           <span>

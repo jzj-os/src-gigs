@@ -130,3 +130,14 @@ export const UpsertExecutionRequestSchema = z
   })
   .strict();
 export type UpsertExecutionRequest = z.infer<typeof UpsertExecutionRequestSchema>;
+
+// 来源漏斗统计（用户需求 2026-12-03）：原始抓到/保留/淘汰
+export const FunnelStatsQuerySchema = z.object({
+  source: z.string().min(1).optional(),
+});
+export const OpportunityFunnelStatsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  kept: z.number().int().nonnegative(),
+  rejected: z.number().int().nonnegative(),
+});
+export type OpportunityFunnelStats = z.infer<typeof OpportunityFunnelStatsSchema>;

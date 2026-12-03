@@ -245,3 +245,22 @@ export function useCreateOpportunity() {
       api<{ id: string }>('/opportunities', { method: 'POST', body: JSON.stringify(body) }),
   });
 }
+
+// 来源漏斗统计（用户需求 2026-12-03）：原始抓到/保留/淘汰
+export interface FunnelStatsDTO {
+  total: number;
+  kept: number;
+  rejected: number;
+}
+
+export function useFunnelStats(source: string | null) {
+  return useQuery({
+    queryKey: ['funnel-stats', source],
+    queryFn: async (): Promise<FunnelStatsDTO> => {
+      const query = source === null ? '' : `?source=${encodeURIComponent(source)}`;
+      const data = await api<FunnelStatsDTO>(`/opportunities/funnel-stats${query}`);
+      return data;
+    },
+    staleTime: 30_000,
+  });
+}

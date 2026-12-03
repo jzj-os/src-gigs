@@ -14,6 +14,7 @@ export {
   listAnalyses,
   listCollectionTasks,
   listOpportunities,
+  opportunityFunnelStats,
   listOutboxEvents,
   retryOutboxEvent,
   TASK_LIST_PAGE_SIZE,

@@ -2,6 +2,7 @@ export { createDb, type Db } from './client';
 export {
   getOpportunityStatus,
   listOpportunities,
+  opportunityFunnelStats,
   type ListOpportunitiesQuery,
   type OpportunityListItem,
   type OpportunityListResult,

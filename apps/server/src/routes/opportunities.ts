@@ -8,6 +8,7 @@ import {
   createManualOpportunity,
   getOpportunityDetail,
   listOpportunities,
+  opportunityFunnelStats,
   updateOpportunityFields,
   type ActualResult,
   type DomainCtx,
@@ -16,6 +17,7 @@ import {
 import {
   apiSuccess,
   CreateOpportunityRequestSchema,
+  FunnelStatsQuerySchema,
   ListOpportunitiesQuerySchema,
   matchSourceUrl,
   type NormalizedOpportunity,
@@ -38,6 +40,17 @@ export function registerOpportunityRoutes(app: FastifyInstance, ctx: DomainCtx):
       const query = ListOpportunitiesQuerySchema.parse(req.query);
       const { items, total } = await listOpportunities(ctx.db, query);
       return apiSuccess(items, { total, page: query.page, pageSize: query.pageSize });
+    },
+  );
+
+  // 来源漏斗统计（用户需求 2026-12-03）：原始抓到/保留/淘汰
+  app.get(
+    `${API_PREFIX}/opportunities/funnel-stats`,
+    { schema: { querystring: FunnelStatsQuerySchema } },
+    async (req) => {
+      const { source } = FunnelStatsQuerySchema.parse(req.query);
+      const stats = await opportunityFunnelStats(ctx.db, source ?? null);
+      return apiSuccess(stats);
     },
   );
 

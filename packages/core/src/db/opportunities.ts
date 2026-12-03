@@ -185,3 +185,39 @@ export async function getOpportunityStatus(db: Db, id: string): Promise<Opportun
   const row = await db.opportunity.findUnique({ where: { id }, select: { status: true } });
   return row?.status ?? null;
 }
+
+// 来源漏斗统计（用户需求 2026-12-03）：原始抓到（total）、AI 筛完保留
+// （kept = new/following/watching/accepted）、淘汰（rejected）。
+// expired/completed 不计入 kept 也不计入 rejected（平台下线等自然消耗）。
+export interface OpportunityFunnelStats {
+  readonly total: number;
+  readonly kept: number;
+  readonly rejected: number;
+}
+
+export async function opportunityFunnelStats(
+  db: Db,
+  sourceCode: string | null,
+): Promise<OpportunityFunnelStats> {
+  const sourceFilter =
+    sourceCode === null ? Prisma.empty : Prisma.sql` AND s.code = ${sourceCode}`;
+  const rows = await db.$queryRaw<Array<{ status: string; count: bigint }>>`
+    SELECT o.status::text AS status, count(*) AS count
+    FROM opportunities o
+    JOIN sources s ON s.id = o.source_id
+    WHERE 1=1${sourceFilter}
+    GROUP BY o.status
+  `;
+  let total = 0;
+  let kept = 0;
+  let rejected = 0;
+  for (const row of rows) {
+    const count = Number(row.count);
+    total += count;
+    if (row.status === 'rejected') rejected += count;
+    else if (row.status === 'new' || row.status === 'following' || row.status === 'watching' || row.status === 'accepted') {
+      kept += count;
+    }
+  }
+  return { total, kept, rejected };
+}
