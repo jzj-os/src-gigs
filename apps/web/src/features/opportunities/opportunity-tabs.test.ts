@@ -3,14 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { activeTabKey, findTab, OPPORTUNITY_TABS } from './opportunity-tabs';
 
 describe('商机聚合 tab（按来源区分任务类型）', () => {
-  it('定义三个 tab：全部、客栈任务、八戒兼职', () => {
-    expect(OPPORTUNITY_TABS.map((tab) => tab.key)).toEqual(['all', 'proginn', 'zbj-jianzhi']);
+  it('定义四个 tab：全部、客栈任务、八戒兼职、Boss直聘兼职', () => {
+    expect(OPPORTUNITY_TABS.map((tab) => tab.key)).toEqual([
+      'all',
+      'proginn',
+      'zbj-jianzhi',
+      'boss-zhipin',
+    ]);
   });
 
   it.each([
     [[], 'all'],
     [['programmer_inn'], 'proginn'],
     [['zbj_jianzhi'], 'zbj-jianzhi'],
+    [['boss_zhipin'], 'boss-zhipin'],
   ])('来源 %j 对应 tab %s', (source, expected) => {
     expect(activeTabKey(source)).toBe(expected);
   });
