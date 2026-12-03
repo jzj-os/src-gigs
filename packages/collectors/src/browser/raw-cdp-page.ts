@@ -184,14 +184,74 @@ class RawCdpPage implements CollectPage {
 
   async click(selector: string, options?: { timeout?: number }): Promise<void> {
     const timeout = options?.timeout ?? 15_000;
-    const expression = `(function () {
-      var el = document.querySelector(${JSON.stringify(selector)});
-      if (el === null) return false;
-      el.scrollIntoView({ block: 'center' });
-      el.click();
-      return true;
-    })()`;
-    await this.pollUntilTrue(expression, timeout);
+    // 用 Input 域派发受信任的鼠标事件（el.click() 合成事件 isTrusted=false，
+    // boss_zhipin 的"兼职"期望 tab 等页面只响应受信任事件）。视口小于元素
+    // 中心时 Input 事件落不到元素上，先滚动到视口内再取坐标。
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      const rect = (await this.connection.call(
+        'Runtime.evaluate',
+        {
+          expression: `(function () {
+            var el = document.querySelector(${JSON.stringify(selector)});
+            if (el === null) return null;
+            el.scrollIntoView({ block: 'center' });
+            var r = el.getBoundingClientRect();
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          })()`,
+          returnByValue: true,
+        },
+        this.sessionId,
+      )) as { result?: { value?: { x: number; y: number } | null } };
+      const point = rect.result?.value;
+      if (point !== null && point !== undefined) {
+        const press = {
+          type: 'mousePressed',
+          x: point.x,
+          y: point.y,
+          button: 'left',
+          buttons: 1,
+          clickCount: 1,
+          pointerType: 'mouse',
+        };
+        const release = {
+          type: 'mouseReleased',
+          x: point.x,
+          y: point.y,
+          button: 'left',
+          buttons: 0,
+          clickCount: 1,
+          pointerType: 'mouse',
+        };
+        await this.connection.call(
+          'Input.dispatchMouseEvent',
+          { ...press, type: 'mouseMoved' },
+          this.sessionId,
+        );
+        await this.connection.call('Input.dispatchMouseEvent', press, this.sessionId);
+        await this.connection.call('Input.dispatchMouseEvent', release, this.sessionId);
+        // 兜底再派发合成点击：headless 环境 Input 事件不触发页面处理器时
+        //（CI 集成测试），接受合成事件的页面（如本地模拟站点）仍可工作；
+        // 只响应受信任事件的页面（真实 zhipin"兼职"tab）由上面的 Input
+        // 派发命中（已在真实平台人工验证）。
+        await this.connection.call(
+          'Runtime.evaluate',
+          {
+            expression: `(function () {
+              var el = document.querySelector(${JSON.stringify(selector)});
+              if (el === null) return false;
+              el.click();
+              return true;
+            })()`,
+            returnByValue: true,
+          },
+          this.sessionId,
+        );
+        return;
+      }
+      await this.waitForTimeout(PAGE_POLL_INTERVAL_MS);
+    }
+    throw new AppError(SOURCE_UNAVAILABLE, `页面元素未找到：${selector}`, { retryable: true });
   }
 
   async waitForFunction<T, A>(
