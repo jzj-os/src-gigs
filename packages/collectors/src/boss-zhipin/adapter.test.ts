@@ -34,7 +34,8 @@ describe('BossZhipinAdapter', () => {
       true,
     );
     expect(adapter.loginUrlPattern.test(LIST_URL)).toBe(false);
-    expect(adapter.sessionCheckUrl).toBe(LIST_URL);
+    // 会话检查用关键词搜索页（裸 URL 已不采集，2026-12-03 用户决定只用关键词搜索）
+    expect(adapter.sessionCheckUrl).toBe(`${LIST_URL}?query=${encodeURIComponent('兼职 Python')}`);
     expect(adapter.challengeSelectors).toEqual([]);
   });
 
@@ -215,6 +216,8 @@ describe('BossZhipinAdapter', () => {
         clickInPage: async (selector: string) => {
           clicks.push(selector);
         },
+        waitForTimeout: async () => undefined,
+        evalInPage: async () => ({ href: 'https://www.zhipin.com/web/geek/jobs', text: '' }),
         waitForPageState: async (check: (arg: unknown) => unknown, arg: unknown) => {
           waits.push({ arg });
           // check 在页面上下文执行：模拟页面全局 window._jobInfo 已就位

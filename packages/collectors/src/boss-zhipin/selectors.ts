@@ -13,15 +13,11 @@ export const BOSS_ZHIPIN_SELECTORS = {
   listCompanyLocation: '.company-location',
   // 详情面板：点击 a.job-name 后由页面 JS 打开
   detailPanel: '.job-detail-container',
-  // 顶部"兼职"期望 tab：客户端状态过滤（无 URL），点击后列表替换为
-  // 用户求职期望匹配的兼职（AI/软件类），非泛关键词搜索的店员/客服类
-  partTimeExpectTab: 'div.part-time-expect',
 } as const;
 
-// 列表入口：裸 jobs URL。加载后由 afterListReady 点击"兼职"期望 tab
-//（期望匹配的是用户画像里的 AI/软件类兼职；泛"兼职"关键词搜索命中的
-// 是店员/客服类兼职，全部会被分类淘汰）。裸 URL 整页加载落在推荐流，
-// tab 是纯客户端状态，必须每次加载后重新点击。
+// 列表入口基址：仅用于拼接关键词搜索 URL（buildKeywordSearchUrl）。
+// 2026-12-03 用户决定：不再抓裸 URL（推荐流）也不点击"兼职"期望 tab——
+// 只用关键词搜索（搜索页是稳定结果，命中技术岗，风控面更小）。
 export const BOSS_ZHIPIN_LIST_URL = 'https://www.zhipin.com/web/geek/jobs';
 
 // 关键词搜索页（?query=…）：整页加载参数保留（2026-12-03 真机验证），

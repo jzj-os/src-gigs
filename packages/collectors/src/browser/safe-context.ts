@@ -33,6 +33,8 @@ export interface SafeContext {
   waitForPageState<T, A>(check: (arg: A) => T | null, arg: A, timeoutMs?: number): Promise<T>;
   /** 在当前页面上下文执行只读求值（读取 window 状态等） */
   evalInPage<T>(fn: () => T): Promise<T>;
+  /** 等待一段时间（页面跳转等异步动作的缓冲） */
+  waitForTimeout(ms: number): Promise<void>;
 }
 
 const NAVIGATION_TIMEOUT_MS = 60_000;
@@ -151,6 +153,9 @@ export function createSafeContext(
           retryable: true,
         });
       }
+    },
+    async waitForTimeout(ms) {
+      await page.waitForTimeout(ms);
     },
   };
 }

@@ -293,6 +293,34 @@ export async function startTestSite(initial?: Partial<TestSiteState>): Promise<T
 </body></html>`;
   });
 
+  // 安全验证跳转（2026-12-03）：点击卡片后跳转到"安全验证"页——模拟
+  // boss_zhipin 风控在连续点击后弹验证（passport/zp/verify）。
+  // collectDetail 必须识别并抛 CHALLENGE_DETECTED，而不是傻等超时。
+  app.get('/app-verify-redirect', async (_request, reply) => {
+    reply.type('text/html; charset=utf-8');
+    return `
+<html><body>
+  <ul data-test="list">
+    <li data-test="item"><a class="job-name" data-test="job-link-9001" href="/jobs/9001.html">验证跳转岗位</a></li>
+  </ul>
+  <script>
+    document.querySelector('[data-test="job-link-9001"]').addEventListener('click', function (event) {
+      event.preventDefault();
+      setTimeout(function () { location.href = '/verify-page'; }, 50);
+    });
+  </script>
+</body></html>`;
+  });
+
+  app.get('/verify-page', async (_request, reply) => {
+    reply.type('text/html; charset=utf-8');
+    return `
+<html><body>
+  <div class="captcha-box">安全验证</div>
+  <p>为保障账号安全，需先通过安全验证。</p>
+</body></html>`;
+  });
+
   const address = await app.listen({ port: 0, host: '127.0.0.1' });
   const port = Number(new URL(address).port);
   return {

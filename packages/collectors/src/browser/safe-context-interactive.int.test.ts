@@ -4,7 +4,9 @@ import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { AppError } from '@os/core';
+import { type AppError } from '@os/core';
+
+import { createBossZhipinAdapter } from '../boss-zhipin/adapter';
 
 import { createBrowserManager, type BrowserManager } from './browser-manager';
 import { startTestSite, type TestSite } from '../test-site/server';
@@ -130,3 +132,56 @@ function scrollAdapter(site: TestSite): SourceAdapter {
     scrollForFullList: true,
   };
 }
+
+// boss_zhipin 风控（2026-12-03）：连续点击后平台会弹"安全验证"页
+//（passport/zp/verify）。collectDetail 必须识别跳转并抛 CHALLENGE_DETECTED
+//（干净暂停、人工处理），而不是傻等 _jobInfo 超时、把验证页当列表傻点。
+describe('collectDetail 识别安全验证跳转（集成）', () => {
+  let verifySite: TestSite;
+  let verifyProfileDir: string;
+  let verifyManager: BrowserManager;
+
+  beforeAll(async () => {
+    verifySite = await startTestSite();
+    verifyProfileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'os-verify-int-'));
+    verifyManager = createBrowserManager({
+      profileDir: verifyProfileDir,
+      random: () => 0,
+      sleep: async () => undefined,
+    });
+  });
+
+  afterAll(async () => {
+    await verifySite.close();
+    fs.rmSync(verifyProfileDir, { recursive: true, force: true });
+  });
+
+  it('点击卡片后跳转到安全验证页时抛 CHALLENGE_DETECTED', { timeout: 120_000 }, async () => {
+    const hostname = new URL(verifySite.url).hostname;
+    const bossLike = {
+      ...createBossZhipinAdapter(),
+      allowedHosts: [hostname],
+      sessionCheckUrl: verifySite.url,
+      readySelector: undefined,
+    };
+    registerAdapter(bossLike);
+    const result = await verifyManager.withContext(
+      bossLike.sourceCode,
+      { headed: false, rateLimit: { minIntervalMs: 3000 } },
+      async (ctx) => {
+        await ctx.fetchHtml(`${verifySite.url}/app-verify-redirect`);
+        try {
+          await bossLike.collectDetail?.(ctx, {
+            externalId: '9001',
+            url: `${verifySite.url}/jobs/9001.html`,
+            title: '验证跳转岗位',
+          });
+          return 'no-error';
+        } catch (error) {
+          return `code=${(error as AppError).code}`;
+        }
+      },
+    );
+    expect(result).toBe('code=CHALLENGE_DETECTED');
+  });
+});

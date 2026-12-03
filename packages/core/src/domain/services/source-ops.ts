@@ -29,7 +29,9 @@ export async function requestSourceCollect(ctx: DomainCtx, sourceCode: string): 
   // 数据库 JSON 列先过 Zod 再读取（AGENTS.md §4）
   const config = SourceConfigSchema.safeParse(source.config);
   const listUrls = config.success ? config.data.listUrls : [];
-  if (listUrls.length === 0) {
+  const searchKeywords = config.success ? (config.data.searchKeywords ?? []) : [];
+  // 纯关键词来源（boss_zhipin）listUrls 可为空（2026-12-03）
+  if (listUrls.length === 0 && searchKeywords.length === 0) {
     throw new AppError('SOURCE_NOT_CONFIGURED', `来源未配置列表页链接：${source.name}`, {
       httpStatus: 409,
     });

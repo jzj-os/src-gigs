@@ -21,7 +21,7 @@ interface DesiredSchedule {
   readonly cron: string;
 }
 
-/** 满足调度条件的来源及其 cron（enabled + scheduleEnabled + 未暂停 + listUrls 非空） */
+/** 满足调度条件的来源及其 cron（enabled + scheduleEnabled + 未暂停 + 列表入口/关键词非空） */
 async function schedulableSources(db: Db): Promise<readonly DesiredSchedule[]> {
   const sources = await db.source.findMany({
     where: { enabled: true, scheduleEnabled: true, pausedReason: null },
@@ -31,8 +31,9 @@ async function schedulableSources(db: Db): Promise<readonly DesiredSchedule[]> {
   for (const source of sources) {
     const parsed = SourceConfigSchema.safeParse(source.config);
     if (parsed.success === false) continue;
-    const { listUrls, scheduleCron } = parsed.data;
-    if (listUrls.length === 0) continue;
+    const { listUrls, searchKeywords, scheduleCron } = parsed.data;
+    // 纯关键词来源（boss_zhipin）listUrls 为空但搜索入口有效（2026-12-03）
+    if (listUrls.length === 0 && (searchKeywords?.length ?? 0) === 0) continue;
     desired.push({ sourceCode: source.code, cron: scheduleCron });
   }
   return desired;

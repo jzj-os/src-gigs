@@ -24,11 +24,10 @@ export async function seedDatabase(db: Db): Promise<void> {
     // 不自行启动浏览器。minIntervalMs 降低到 5s：列表 + 详情点击都受限速，
     // 8s 默认会让单轮 15 条详情采完超过 3 分钟。
     boss_zhipin: SourceConfigSchema.parse({
-      // 裸 jobs URL + afterListReady 点击"兼职"期望 tab（2026-12-03）：
-      // 期望 tab 匹配用户求职画像的 AI/软件类兼职；tab 是纯客户端状态，
-      // 无 URL 可直达。关键词搜索走 searchKeywords（Web 端来源配置可编辑），
-      // adapter.buildSearchUrls 转成 ?query= URL，关键词页跳过 tab 点击。
-      listUrls: ['https://www.zhipin.com/web/geek/jobs'],
+      // 2026-12-03 用户决定：不抓裸 URL（推荐流会轮换、且连点触发风控），
+      // 只用关键词搜索（searchKeywords → adapter.buildSearchUrls 转
+      // ?query= URL）。搜索页是稳定结果，命中技术岗。
+      listUrls: [],
       searchKeywords: [
         '兼职 算法工程师',
         '兼职 全栈工程师',

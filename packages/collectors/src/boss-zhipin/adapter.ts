@@ -4,15 +4,16 @@ import { z } from 'zod';
 import { AppError, cleanText, normalizeTags, parseBudget } from '@os/core';
 
 import { PAGE_STRUCTURE_CHANGED } from '../codes';
+import { CHALLENGE_DETECTED } from '../browser/guards';
 import type { SafeContext } from '../browser/safe-context';
 import type { RawListItem, SourceAdapter } from '../types';
 
-import {
-  BOSS_ZHIPIN_SELECTORS,
-  BOSS_ZHIPIN_LIST_URL,
-  buildKeywordSearchUrl,
-  isKeywordSearchUrl,
-} from './selectors';
+import { BOSS_ZHIPIN_SELECTORS, buildKeywordSearchUrl } from './selectors';
+
+// 风控安全验证页（2026-12-03 线上实测）：连续详情点击会触发
+// passport/zp/verify 跳转。点击后页面可能异步跳走，等待状态前先检测。
+const VERIFY_URL_PATTERN = /\/passport\/zp\/verify/;
+const VERIFY_BODY_TEXT = '安全验证';
 
 // 职位详情 URL：https://www.zhipin.com/job_detail/<id>.html，
 // ID 为字母数字并含 - _（如 86c9ddaae013d5770nJ93d28FVVQ、2d28cd38db05b87003xz2Nu_ElJX）
@@ -133,8 +134,26 @@ function jobInfoTags(info: JobInfo): string[] {
 // window._jobInfo 出现且 encryptId 匹配目标条目（面板可能残留上一条的
 // 数据）→ 读取 → 返回 JSON 字符串交给 parseDetail。不做面板关闭等
 // 会改变页面状态的额外操作，下一次点击自然切换面板。
+// 点击卡片可能触发风控跳转（passport/zp/verify"安全验证"页）。跳转后
+// _jobInfo 永远不出现，必须识别并抛 CHALLENGE_DETECTED（干净暂停、
+// 人工过验证），而不是傻等超时。
+async function assertNoSecurityVerify(ctx: SafeContext): Promise<void> {
+  const state = await ctx.evalInPage(() => ({
+    href: location.href,
+    text: document.body?.textContent?.slice(0, 2000) ?? '',
+  }));
+  if (VERIFY_URL_PATTERN.test(state.href) || state.text.includes(VERIFY_BODY_TEXT)) {
+    throw new AppError(CHALLENGE_DETECTED, '平台弹出安全验证，需人工完成验证后重试', {
+      retryable: false,
+    });
+  }
+}
+
 async function collectJobDetail(ctx: SafeContext, item: RawListItem): Promise<string> {
   await ctx.clickInPage(`a.job-name[href*="${item.externalId}"]`);
+  // 跳转可能点击后异步发生，稍等再检测
+  await ctx.waitForTimeout(500);
+  await assertNoSecurityVerify(ctx);
   const info = await ctx.waitForPageState((expectedId) => {
     const state = (window as unknown as { _jobInfo?: unknown })._jobInfo;
     if (
@@ -160,46 +179,13 @@ export function createBossZhipinAdapter(): SourceAdapter {
     loginUrlPattern: /\/web\/user\//,
     // 同 zbj：无独立验证码选择器，风控关键词由 guards 覆盖
     challengeSelectors: [],
-    // 页面只响应受信任事件（合成 el.click() 被忽略），且兼职期望 tab 是
-    // 开关式——受信任+合成双重点击会把开关切回（曾导致采集连续超时）
+    // 页面只响应受信任事件（合成 el.click() 被忽略，详情点卡必须受信任事件）
     trustedClicks: true,
-    sessionCheckUrl: BOSS_ZHIPIN_LIST_URL,
+    sessionCheckUrl: buildKeywordSearchUrl('兼职 Python'),
     // 列表页由前端渲染，fetchHtml 等卡片出现后再取内容；
     // 滚动加载（无翻页 URL），fetchHtml 滚到底部加载全部条目
     readySelector: BOSS_ZHIPIN_SELECTORS.listItemCard,
     scrollForFullList: true,
-    // 加载后点击"兼职"期望 tab：泛关键词搜索命中的是店员/客服类兼职，
-    // 期望 tab 才是用户求职画像匹配的 AI/软件类兼职（客户端状态，无 URL，
-    // 每次加载后都要重新点击）
-    afterListReady: async (page) => {
-      // 关键词搜索页（?query=…）：搜索本身已过滤到技术岗，不点"兼职"
-      // 期望 tab（tab 是期望切换，在关键词页点击会改变过滤状态）
-      if (isKeywordSearchUrl(page.url())) {
-        return;
-      }
-      // 会话检查页可能没有该 tab（未登录跳登录页），没有就跳过
-      if ((await page.$(BOSS_ZHIPIN_SELECTORS.partTimeExpectTab)) === null) {
-        return;
-      }
-      const alreadyActive = await page.evaluate(
-        () => document.querySelector('div.part-time-expect')?.classList.contains('active') === true,
-      );
-      if (!alreadyActive) {
-        await page.click(BOSS_ZHIPIN_SELECTORS.partTimeExpectTab, { trustedOnly: true });
-        // 列表异步替换：等 tab 高亮 + 卡片重新渲染
-        await page.waitForFunction(
-          () =>
-            document.querySelector('div.part-time-expect')?.classList.contains('active') === true,
-          undefined,
-          { polling: 200, timeout: 10000 },
-        );
-        await page.waitForSelector(BOSS_ZHIPIN_SELECTORS.listItemCard, {
-          state: 'attached',
-          timeout: 10000,
-        });
-        await page.waitForTimeout(1000);
-      }
-    },
     // 公开列表页含职位卡片即视为会话正常（未登录会被拦截看不到卡片）
     isLoggedIn: (html) => BOSS_ZHIPIN_SELECTORS.listItemCardPattern.test(html),
     parseList: (html, pageUrl) => {
@@ -259,4 +245,4 @@ export function createBossZhipinAdapter(): SourceAdapter {
   };
 }
 
-export { BOSS_ZHIPIN_SELECTORS, BOSS_ZHIPIN_LIST_URL };
+export { BOSS_ZHIPIN_SELECTORS };
