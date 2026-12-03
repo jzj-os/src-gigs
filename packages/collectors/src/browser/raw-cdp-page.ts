@@ -271,11 +271,17 @@ class RawCdpPage implements CollectPage {
     options: { polling: number; timeout: number },
   ): Promise<CollectPageHandle<T>> {
     const deadline = Date.now() + options.timeout;
-    const expression = `${serializeFunction(fn as (a: never) => unknown)}(JSON.parse(${serializeArg(arg)}))`;
+    // arg 为 undefined 时直接调用（JSON.parse(JSON.stringify(undefined))
+    // 是非法表达式，页面内每次轮询都会抛 SyntaxError 导致永远超时）；
+    // 有值时经 JSON 往返传参（与 Playwright 的序列化语义一致）
+    const invocation =
+      arg === undefined
+        ? `${serializeFunction(fn as (a: never) => unknown)}()`
+        : `${serializeFunction(fn as (a: never) => unknown)}(JSON.parse(${serializeArg(arg)}))`;
     while (Date.now() < deadline) {
       const result = (await this.connection.call(
         'Runtime.evaluate',
-        { expression, returnByValue: true },
+        { expression: invocation, returnByValue: true },
         this.sessionId,
       )) as unknown;
       const value = evalValue(result);

@@ -96,6 +96,22 @@ describe('RawCdpPage（集成）', () => {
     }
   });
 
+  // boss_zhipin 的 afterListReady 等待 tab 高亮时以 undefined 为 arg 调用
+  // waitForFunction：arg 必须像 Playwright 一样原样传 undefined，不能序列化
+  // 成 JSON.parse(undefined)（页面内每次轮询都抛 SyntaxError，永远超时）
+  it('waitForFunction 的 arg 为 undefined 时函数正常执行并返回值', async () => {
+    const page = await newPage();
+    try {
+      const handle = await page.waitForFunction(() => 42, undefined, {
+        polling: 100,
+        timeout: 5000,
+      });
+      expect(await handle.jsonValue()).toBe(42);
+    } finally {
+      await page.close();
+    }
+  });
+
   it('waitForFunction 超时抛错，waitForSelector 能等到元素', async () => {
     const page = await newPage();
     try {
