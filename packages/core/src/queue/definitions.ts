@@ -57,7 +57,9 @@ export const QUEUE_DEFINITIONS = {
     singletonSeconds: 15 * 60,
     localConcurrency: 1,
     queueOptions: {
-      expireInSeconds: 15 * 60,
+      // 关键词搜索上线后单轮可达 8 个列表入口（滚动加载 + 详情点击），
+      // 15 分钟会过期触发重试与 SOURCE_IN_USE 竞态，放宽到 30 分钟
+      expireInSeconds: 30 * 60,
       retryLimit: 1,
       retryDelay: 5 * 60,
       retryBackoff: false,
