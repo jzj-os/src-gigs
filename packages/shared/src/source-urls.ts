@@ -17,7 +17,7 @@ export interface SourceUrlMatch {
 export const SOURCE_URL_PATTERNS: Readonly<Record<KnownSourceCode, RegExp>> = {
   programmer_inn: /^https?:\/\/job\.proginn\.com\/(?:d|job\/detail)\/([a-f0-9]{6,})(?:[/?#]|$)/,
   zbj_jianzhi: /^https?:\/\/jianzhi\.zbj\.com\/gangwei\/(\d+)\.html/,
-  boss_zhipin: /^https?:\/\/(?:www\.)?zhipin\.com\/job_detail\/([0-9a-zA-Z]+)\.html/,
+  boss_zhipin: /^https?:\/\/(?:www\.)?zhipin\.com\/job_detail\/([0-9a-zA-Z_-]+)\.html/,
 };
 
 const KNOWN_SOURCES: readonly KnownSourceCode[] = ['programmer_inn', 'zbj_jianzhi', 'boss_zhipin'];

@@ -65,6 +65,9 @@ describe('商机操作路由（集成）', () => {
     await db.decision.deleteMany();
     await db.analysis.deleteMany();
     await db.outboxEvent.deleteMany();
+    // 先清任务再清来源：collection_tasks 外键引用 sources（与
+    // opportunities-list.int.test.ts 的清理顺序一致）
+    await db.collectionTask.deleteMany();
     await db.opportunity.deleteMany();
     await db.source.deleteMany();
     await db.setting.deleteMany();

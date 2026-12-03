@@ -52,7 +52,14 @@ describe('zbj_jianzhi（八戒兼职）URL 规则', () => {
 
 describe('boss_zhipin（Boss直聘）URL 规则', () => {
   it.each([
-    ['https://www.zhipin.com/job_detail/86c9ddaae013d5770nJ93d28FVVQ.html', '86c9ddaae013d5770nJ93d28FVVQ'],
+    [
+      'https://www.zhipin.com/job_detail/86c9ddaae013d5770nJ93d28FVVQ.html',
+      '86c9ddaae013d5770nJ93d28FVVQ',
+    ],
+    [
+      'https://www.zhipin.com/job_detail/2d28cd38db05b87003xz2Nu_ElJX.html',
+      '2d28cd38db05b87003xz2Nu_ElJX',
+    ],
     ['https://www.zhipin.com/job_detail/abc123.html?from=list', 'abc123'],
     ['http://zhipin.com/job_detail/abcd1234.html', 'abcd1234'],
   ])('职位详情 URL %s 解析出来源与外部 ID', (url, expected) => {
@@ -69,9 +76,9 @@ describe('boss_zhipin（Boss直聘）URL 规则', () => {
   });
 
   it('parseExternalId 按来源匹配，其他来源的 URL 返回 null', () => {
-    expect(
-      parseExternalId('boss_zhipin', 'https://www.zhipin.com/job_detail/abcd1234.html'),
-    ).toBe('abcd1234');
+    expect(parseExternalId('boss_zhipin', 'https://www.zhipin.com/job_detail/abcd1234.html')).toBe(
+      'abcd1234',
+    );
     expect(parseExternalId('zbj_jianzhi', 'https://www.zhipin.com/job_detail/abcd1234.html')).toBe(
       null,
     );

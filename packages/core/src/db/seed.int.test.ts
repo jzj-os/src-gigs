@@ -17,15 +17,23 @@ describe('种子数据（集成）', () => {
     await db.$disconnect();
   });
 
-  it('首次执行写入三个来源和 default 设置', async () => {
+  it('首次执行写入四个来源和 default 设置', async () => {
     await seedDatabase(db);
 
     const sources = await db.source.findMany({ orderBy: { code: 'asc' } });
-    expect(sources.map((s) => s.code)).toEqual(['manual', 'programmer_inn', 'zbj_jianzhi']);
-    expect(sources.map((s) => s.enabled)).toEqual([true, false, false]);
+    expect(sources.map((s) => s.code)).toEqual([
+      'boss_zhipin',
+      'manual',
+      'programmer_inn',
+      'zbj_jianzhi',
+    ]);
+    expect(sources.map((s) => s.enabled)).toEqual([false, true, false, false]);
     for (const source of sources) {
       expect(() => SourceConfigSchema.parse(source.config)).not.toThrow();
     }
+    // CDP 搭车模式：boss_zhipin 必须带调试端点
+    const boss = sources.find((s) => s.code === 'boss_zhipin');
+    expect(boss?.config).toMatchObject({ cdpEndpoint: 'http://127.0.0.1:9222' });
 
     const setting = await db.setting.findUnique({ where: { id: 'default' } });
     expect(setting).not.toBeNull();

@@ -28,9 +28,11 @@ export { PAGE_LIMIT_REACHED as PAGE_LIMIT_REACHED_CODE } from './browser/rate-li
 export { PAGE_STRUCTURE_CHANGED, PAUSING_ERROR_CODES } from './codes';
 export { startTestSite, type TestSite, type TestSiteState } from './test-site/server';
 export { createTestSiteAdapter, TEST_SITE_SELECTORS } from './test-site/adapter';
+import { createBossZhipinAdapter } from './boss-zhipin/adapter';
 import { createProgrammerInnAdapter } from './programmer-inn/adapter';
 import { createZbjJianzhiAdapter } from './zbj-jianzhi/adapter';
 
+export { createBossZhipinAdapter } from './boss-zhipin/adapter';
 export { createProgrammerInnAdapter } from './programmer-inn/adapter';
 export { createZbjJianzhiAdapter } from './zbj-jianzhi/adapter';
 
@@ -39,4 +41,5 @@ export { createZbjJianzhiAdapter } from './zbj-jianzhi/adapter';
 export function registerBuiltinAdapters(): void {
   registerAdapter(createProgrammerInnAdapter());
   registerAdapter(createZbjJianzhiAdapter());
+  registerAdapter(createBossZhipinAdapter());
 }
