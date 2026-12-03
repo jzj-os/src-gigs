@@ -155,6 +155,9 @@ export function createBossZhipinAdapter(): SourceAdapter {
     loginUrlPattern: /\/web\/user\//,
     // 同 zbj：无独立验证码选择器，风控关键词由 guards 覆盖
     challengeSelectors: [],
+    // 页面只响应受信任事件（合成 el.click() 被忽略），且兼职期望 tab 是
+    // 开关式——受信任+合成双重点击会把开关切回（曾导致采集连续超时）
+    trustedClicks: true,
     sessionCheckUrl: BOSS_ZHIPIN_LIST_URL,
     // 列表页由前端渲染，fetchHtml 等卡片出现后再取内容；
     // 滚动加载（无翻页 URL），fetchHtml 滚到底部加载全部条目
@@ -172,7 +175,7 @@ export function createBossZhipinAdapter(): SourceAdapter {
         () => document.querySelector('div.part-time-expect')?.classList.contains('active') === true,
       );
       if (!alreadyActive) {
-        await page.click(BOSS_ZHIPIN_SELECTORS.partTimeExpectTab);
+        await page.click(BOSS_ZHIPIN_SELECTORS.partTimeExpectTab, { trustedOnly: true });
         // 列表异步替换：等 tab 高亮 + 卡片重新渲染
         await page.waitForFunction(
           () =>

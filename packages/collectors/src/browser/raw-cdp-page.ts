@@ -182,11 +182,19 @@ class RawCdpPage implements CollectPage {
     return { selector };
   }
 
-  async click(selector: string, options?: { timeout?: number }): Promise<void> {
+  async click(
+    selector: string,
+    options?: { timeout?: number; trustedOnly?: boolean },
+  ): Promise<void> {
     const timeout = options?.timeout ?? 15_000;
+    const trustedOnly = options?.trustedOnly === true;
     // 用 Input 域派发受信任的鼠标事件（el.click() 合成事件 isTrusted=false，
     // boss_zhipin 的"兼职"期望 tab 等页面只响应受信任事件）。视口小于元素
     // 中心时 Input 事件落不到元素上，先滚动到视口内再取坐标。
+    // trustedOnly（boss_zhipin）：不派发合成点击。开关式元素（兼职 tab 是
+    // toggle）被 Input 事件打开后又被合成事件切回，等待开关状态的流程全部
+    // 超时；且真实平台只响应受信任事件，合成事件对它无效。接受合成事件的
+    // 页面（CI 模拟站点，headless 下 Input 不触发处理器）保持合成兜底。
     const deadline = Date.now() + timeout;
     while (Date.now() < deadline) {
       const rect = (await this.connection.call(
@@ -230,23 +238,26 @@ class RawCdpPage implements CollectPage {
         );
         await this.connection.call('Input.dispatchMouseEvent', press, this.sessionId);
         await this.connection.call('Input.dispatchMouseEvent', release, this.sessionId);
-        // 兜底再派发合成点击：headless 环境 Input 事件不触发页面处理器时
-        //（CI 集成测试），接受合成事件的页面（如本地模拟站点）仍可工作；
-        // 只响应受信任事件的页面（真实 zhipin"兼职"tab）由上面的 Input
-        // 派发命中（已在真实平台人工验证）。
-        await this.connection.call(
-          'Runtime.evaluate',
-          {
-            expression: `(function () {
-              var el = document.querySelector(${JSON.stringify(selector)});
-              if (el === null) return false;
-              el.click();
-              return true;
-            })()`,
-            returnByValue: true,
-          },
-          this.sessionId,
-        );
+        // trustedOnly（boss_zhipin）：不派发合成点击。一次 click() 必须只对应
+        // 一次页面事件——开关式元素（兼职期望 tab 是 toggle）被 Input 事件
+        // 打开后又被合成事件切回，等待开关状态的流程全部超时；且真实平台
+        // 只响应受信任事件，合成事件对它无效。接受合成事件的页面（CI 模拟
+        // 站点，headless 下 Input 不触发处理器）保留合成兜底。
+        if (!trustedOnly) {
+          await this.connection.call(
+            'Runtime.evaluate',
+            {
+              expression: `(function () {
+                var el = document.querySelector(${JSON.stringify(selector)});
+                if (el === null) return false;
+                el.click();
+                return true;
+              })()`,
+              returnByValue: true,
+            },
+            this.sessionId,
+          );
+        }
         return;
       }
       await this.waitForTimeout(PAGE_POLL_INTERVAL_MS);

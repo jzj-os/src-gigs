@@ -25,7 +25,7 @@ export interface CollectPage {
     selector: string,
     options?: { state?: 'visible' | 'attached'; timeout?: number },
   ): Promise<unknown>;
-  click(selector: string, options?: { timeout?: number }): Promise<void>;
+  click(selector: string, options?: { timeout?: number; trustedOnly?: boolean }): Promise<void>;
   /**
    * 轮询页面状态直到 check 返回非 null（或超时抛错）。
    * check 在页面上下文执行：不能引用 Node 侧闭包变量，需要的值经 arg

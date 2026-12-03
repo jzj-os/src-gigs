@@ -98,7 +98,12 @@ export function createSafeContext(
       // 点击计入限速与单次任务预算（与导航同账），避免交互式采集绕过风控节奏
       await limiter.beforeNavigation();
       try {
-        await page.click(selector, { timeout: CLICK_TIMEOUT_MS });
+        await page.click(selector, {
+          timeout: CLICK_TIMEOUT_MS,
+          // boss_zhipin 等真实平台只响应受信任事件且元素是开关式（toggle），
+          // 合成兜底会把开关切回；见 SourceAdapter.trustedClicks 注释
+          trustedOnly: adapter.trustedClicks === true,
+        });
       } catch (error) {
         throw new AppError(SOURCE_UNAVAILABLE, `页面元素点击失败：${describeNavError(error)}`, {
           retryable: true,

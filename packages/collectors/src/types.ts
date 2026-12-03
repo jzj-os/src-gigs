@@ -56,6 +56,14 @@ export interface SourceAdapter {
    */
   parseNextPageUrl?(html: string, pageUrl: string): string | null;
   /**
+   * 设计扩展（boss_zhipin，2026-12-03）：页面只响应受信任事件（合成
+   * el.click() 被忽略），且交互元素是开关式的（兼职期望 tab 是 toggle），
+   * 受信任事件 + 合成兜底会把开关切回。声明后 clickInPage 只派发
+   * CDP Input 域受信任事件，不派发合成点击。未声明保留合成兜底
+   * （headless/CI 模拟站点下 Input 域不触发页面处理器）。
+   */
+  readonly trustedClicks?: boolean;
+  /**
    * 设计扩展（boss_zhipin，2026-12-03）：客户端延迟渲染的页面，
    * fetchHtml 在 load 事件后等待该选择器出现再返回内容；未声明不等待。
    */
