@@ -57,9 +57,9 @@ export const QUEUE_DEFINITIONS = {
     singletonSeconds: 15 * 60,
     localConcurrency: 1,
     queueOptions: {
-      // 关键词搜索上线后单轮可达 8 个列表入口（滚动加载 + 详情点击），
-      // 15 分钟会过期触发重试与 SOURCE_IN_USE 竞态，放宽到 30 分钟
-      expireInSeconds: 30 * 60,
+      // boss_zhipin 全量模式：8 入口 × 5 页 ≈ 600 条详情点击，受 5s 限速
+      // 首轮约 1-1.5 小时；过期会触发重试与 SOURCE_IN_USE 竞态，放宽到 3 小时
+      expireInSeconds: 3 * 60 * 60,
       retryLimit: 1,
       retryDelay: 5 * 60,
       retryBackoff: false,
