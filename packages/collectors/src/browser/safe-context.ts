@@ -16,12 +16,32 @@ export interface SafeContextFetchOptions {
   readonly skipGuards?: boolean;
 }
 
+// 设计扩展（boss_zhipin，2026-12-03）：页面交互原语。当前页面的域名
+// 已由 fetchHtml 的白名单与安全检测校验，交互方法只对已校验的页面生效。
 export interface SafeContext {
   fetchHtml(url: string, opts?: SafeContextFetchOptions): Promise<{ url: string; html: string }>;
+  /** 点击当前页面的元素（受限速与导航预算约束）；失败抛可重试 SOURCE_UNAVAILABLE */
+  clickInPage(selector: string): Promise<void>;
+  /** 等待选择器在当前页面出现；超时抛可重试 SOURCE_UNAVAILABLE */
+  waitForSelectorInPage(selector: string, timeoutMs?: number): Promise<void>;
+  /**
+   * 等待页面状态满足条件（如 window._jobInfo 的 encryptId 匹配目标条目），
+   * 轮询间隔约 100ms，超时抛可重试 SOURCE_UNAVAILABLE。
+   * check 在页面上下文执行：不能引用 Node 侧闭包变量，需要的值通过
+   * arg 传入（会被序列化）；连续采集多条时必须按条目匹配状态，
+   * 避免读到上一条的残留面板数据。
+   */
+  waitForPageState<T, A>(check: (arg: A) => T | null, arg: A, timeoutMs?: number): Promise<T>;
+  /** 在当前页面上下文执行只读求值（读取 window 状态等） */
+  evalInPage<T>(fn: () => T): Promise<T>;
 }
 
 const NAVIGATION_TIMEOUT_MS = 60_000;
 const SCROLL_SETTLE_MS = 800;
+const CLICK_TIMEOUT_MS = 15_000;
+const DEFAULT_WAIT_TIMEOUT_MS = 10_000;
+const READY_SELECTOR_TIMEOUT_MS = 15_000;
+const STATE_POLL_INTERVAL_MS = 100;
 
 export function createSafeContext(
   page: Page,
@@ -59,12 +79,82 @@ export function createSafeContext(
         allowedHosts: adapter.allowedHosts,
         loginUrlPattern: adapter.loginUrlPattern,
       });
+      await waitReadySelector(page, adapter);
       if (opts.scrollToBottom === true) {
         await scrollPage(page);
       }
       return { url: finalUrl, html: await page.content() };
     },
+    async clickInPage(selector) {
+      // 点击计入限速与单次任务预算（与导航同账），避免交互式采集绕过风控节奏
+      await limiter.beforeNavigation();
+      try {
+        await page.click(selector, { timeout: CLICK_TIMEOUT_MS });
+      } catch (error) {
+        throw new AppError(SOURCE_UNAVAILABLE, `页面元素点击失败：${describeNavError(error)}`, {
+          retryable: true,
+        });
+      }
+    },
+    async waitForSelectorInPage(selector, timeoutMs = DEFAULT_WAIT_TIMEOUT_MS) {
+      try {
+        await page.waitForSelector(selector, { state: 'visible', timeout: timeoutMs });
+      } catch (error) {
+        throw new AppError(SOURCE_UNAVAILABLE, `等待页面元素超时：${describeNavError(error)}`, {
+          retryable: true,
+        });
+      }
+    },
+    async waitForPageState<T, A>(
+      check: (arg: A) => T | null,
+      arg: A,
+      timeoutMs: number = DEFAULT_WAIT_TIMEOUT_MS,
+    ): Promise<T> {
+      try {
+        // Playwright 的闭包序列化不携带 Node 侧变量：check 必须自包含，
+        // 外部值经 arg 传入。此处类型收窄见接口注释。
+        const handle = await page.waitForFunction(
+          check as unknown as (value: never) => boolean | null,
+          arg as never,
+          {
+            polling: STATE_POLL_INTERVAL_MS,
+            timeout: timeoutMs,
+          },
+        );
+        // 超时前 check 不可能返回 null（null 会继续轮询直到超时抛错）
+        return (await handle.jsonValue()) as T;
+      } catch (error) {
+        throw new AppError(SOURCE_UNAVAILABLE, `等待页面状态超时：${describeNavError(error)}`, {
+          retryable: true,
+        });
+      }
+    },
+    async evalInPage(fn) {
+      try {
+        return await page.evaluate(fn);
+      } catch (error) {
+        throw new AppError(SOURCE_UNAVAILABLE, `页面状态读取失败：${describeNavError(error)}`, {
+          retryable: true,
+        });
+      }
+    },
   };
+}
+
+async function waitReadySelector(page: Page, adapter: SourceAdapter): Promise<void> {
+  if (adapter.readySelector === undefined) {
+    return;
+  }
+  try {
+    await page.waitForSelector(adapter.readySelector, {
+      state: 'attached',
+      timeout: READY_SELECTOR_TIMEOUT_MS,
+    });
+  } catch {
+    throw new AppError(SOURCE_UNAVAILABLE, `页面渲染超时（未出现 ${adapter.readySelector}）`, {
+      retryable: true,
+    });
+  }
 }
 
 async function findChallengeSelector(page: Page, adapter: SourceAdapter): Promise<string | null> {

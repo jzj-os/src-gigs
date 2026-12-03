@@ -36,7 +36,7 @@ export async function startTestSite(initial?: Partial<TestSiteState>): Promise<T
     listRedirectTo: null,
     ...initial,
   };
-  const app = fastify({ logger: false });
+  const app = fastify({ logger: false, forceCloseConnections: true });
 
   app.get('/session', async (_request, reply) => {
     reply.type('text/html; charset=utf-8');
@@ -136,6 +136,77 @@ export async function startTestSite(initial?: Partial<TestSiteState>): Promise<T
 <html><body>
   <div class="captcha-box">请完成验证码</div>
   <p>为保障账号安全，需先通过安全验证。</p>
+</body></html>`;
+  });
+
+  // SafeContext 页面交互测试：点击按钮后异步写入 window 状态并显示面板
+  //（模拟 boss_zhipin 的"点击卡片 → 面板 + window._jobInfo"流程）
+  app.get('/interact', async (_request, reply) => {
+    reply.type('text/html; charset=utf-8');
+    return `
+<html><body>
+  <button data-test="load-detail">加载详情</button>
+  <script>
+    document.querySelector('[data-test="load-detail"]').addEventListener('click', function () {
+      setTimeout(function () {
+        window.__detail = { ok: true };
+        var panel = document.createElement('div');
+        panel.setAttribute('data-test', 'panel');
+        panel.setAttribute('style', 'min-height:10px');
+        document.body.appendChild(panel);
+      }, 100);
+    });
+  </script>
+</body></html>`;
+  });
+
+  // readySelector 测试：load 事件后 2 秒才渲染出目标元素
+  app.get('/lazy', async (_request, reply) => {
+    reply.type('text/html; charset=utf-8');
+    return `
+<html><body>
+  <div id="container"></div>
+  <script>
+    setTimeout(function () {
+      document.getElementById('container').setAttribute('data-test', 'lazy-ready');
+    }, 2000);
+  </script>
+</body></html>`;
+  });
+
+  // 交互式详情采集测试：SPA 列表页——点击卡片不跳转，异步写入
+  // window.__jobInfo 并显示面板（模拟 boss_zhipin 的点击 → _jobInfo 流程）
+  app.get('/interact-list', async (_request, reply) => {
+    reply.type('text/html; charset=utf-8');
+    return `
+<html><body>
+  <div data-session="ok">已登录</div>
+  <ul data-test="list">
+    <li data-test="item"><a data-test="job-link-8001" href="/jobs/8001.html">Interactive 8001</a></li>
+    <li data-test="item"><a data-test="job-link-8002" href="/jobs/8002.html">Interactive 8002</a></li>
+  </ul>
+  <script>
+    document.querySelectorAll('[data-test^="job-link-"]').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        var id = event.currentTarget.getAttribute('data-test').replace('job-link-', '');
+        setTimeout(function () {
+          window.__jobInfo = {
+            jobName: '模拟岗位' + id,
+            salaryDesc: '7000-8000元/月',
+            postDescription: '模拟描述' + id,
+          };
+          var panel = document.getElementById('detail-panel');
+          if (panel !== null) panel.remove();
+          panel = document.createElement('div');
+          panel.setAttribute('id', 'detail-panel');
+          panel.setAttribute('data-test', 'panel');
+          panel.setAttribute('style', 'min-height:10px');
+          document.body.appendChild(panel);
+        }, 100);
+      });
+    });
+  </script>
 </body></html>`;
   });
 

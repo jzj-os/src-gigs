@@ -127,6 +127,8 @@ async function runCollection(
     sourceCode,
     {
       headed: config.headedCollection,
+      // CDP 搭车模式（boss_zhipin）：连接用户手动启动的调试浏览器
+      cdpEndpoint: config.cdpEndpoint,
       rateLimit: {
         minIntervalMs: config.minIntervalMs,
         // 增量采集：列表翻页与详情抓取分账——限速器上限为两者之和，
@@ -186,9 +188,12 @@ async function collectSingleUrl(
   stats: RunStats,
   now: () => Date,
 ): Promise<void> {
-  const page = await ctx.fetchHtml(url);
-  stats.pagesVisited += 1;
-  const detail = adapter.parseDetail(page.html, page.url);
+  const raw = await fetchRawDetail(adapter, ctx, stats, {
+    externalId: adapter.parseExternalId(url) ?? '',
+    url,
+    title: '',
+  });
+  const detail = adapter.parseDetail(raw, url);
   const normalized = adapter.normalize(null, detail, now());
   stats.itemsFound = 1;
   const s = await ingestCollected(domainCtx, sourceCode, [normalized]);
@@ -309,9 +314,8 @@ async function collectDetails(
       continue;
     }
     try {
-      const page = await ctx.fetchHtml(item.url);
-      stats.pagesVisited += 1;
-      const detail = adapter.parseDetail(page.html, page.url);
+      const raw = await fetchRawDetail(adapter, ctx, stats, item);
+      const detail = adapter.parseDetail(raw, item.url);
       const normalized = adapter.normalize(item, detail, now());
       const s = await ingestCollected(domainCtx, sourceCode, [normalized]);
       stats.itemsCreated += s.created;
@@ -328,6 +332,25 @@ async function collectDetails(
       deps.log.warn({ sourceCode, url: item.url }, 'collection: 单条详情失败');
     }
   }
+}
+
+// 设计扩展（boss_zhipin，2026-12-03）：Adapter 实现 collectDetail 时详情
+// 走交互式采集（点击 → 等待 → 读页面状态），不再做详情导航；
+// 否则保持 fetchHtml(item.url)。两种方式都计入 pagesVisited 与限速预算。
+async function fetchRawDetail(
+  adapter: SourceAdapter,
+  ctx: SafeContext,
+  stats: RunStats,
+  item: RawListItem,
+): Promise<string> {
+  if (adapter.collectDetail !== undefined) {
+    const raw = await adapter.collectDetail(ctx, item);
+    stats.pagesVisited += 1;
+    return raw;
+  }
+  const page = await ctx.fetchHtml(item.url);
+  stats.pagesVisited += 1;
+  return page.html;
 }
 
 function isPageLimitReached(error: unknown): boolean {

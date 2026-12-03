@@ -1,5 +1,7 @@
 import type { NormalizedOpportunity } from '@os/shared';
 
+import type { SafeContext } from './browser/safe-context';
+
 // 06-collector.md §3：Adapter 接口，原样定义。
 // Adapter 只负责 HTML → 数据（纯函数）；导航、限速、错误处理由通用采集流程负责。
 
@@ -52,4 +54,17 @@ export interface SourceAdapter {
    * 不实现此方法的 Adapter 只采集配置的 listUrls 单页。
    */
   parseNextPageUrl?(html: string, pageUrl: string): string | null;
+  /**
+   * 设计扩展（boss_zhipin，2026-12-03）：客户端延迟渲染的页面，
+   * fetchHtml 在 load 事件后等待该选择器出现再返回内容；未声明不等待。
+   */
+  readonly readySelector?: string;
+  /**
+   * 设计扩展（boss_zhipin，2026-12-03）：详情数据无法通过直接导航 URL
+   * 获取（URL 会被平台弹回列表），由 Adapter 在当前页面交互采集
+   * （点击卡片 → 等待面板 → 读取页面全局状态），返回交给 parseDetail
+   * 的原始内容（HTML 或 JSON 字符串）。实现后通用流程不再对详情
+   * URL 做 fetchHtml。
+   */
+  collectDetail?(ctx: SafeContext, item: RawListItem): Promise<string>;
 }

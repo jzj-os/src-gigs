@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { CollectionPayload } from '@os/core';
-import { createLogger } from '@os/core';
+import { createLogger, parseBudget } from '@os/core';
 import {
   createBrowserManager,
   registerAdapter,
@@ -349,86 +349,218 @@ describe('collection handler（集成）', () => {
   );
 
   it(
-    '翻页早停：深页为空列表时同样计入连续无新增页',
+    '来源 config 的 cdpEndpoint 传递给 withContext（CDP 搭车模式）',
     { timeout: 60_000 },
     async () => {
-      // 修复：空页不应重置早停计数（此前空页把计数清零导致烧光页数预算）
-      const emptyTailAdapter = createPagedAdapter();
-      const inner = emptyTailAdapter.parseList;
-      emptyTailAdapter.parseList = (html, pageUrl) => {
-        const page = Number(new URL(pageUrl).searchParams.get('page') ?? '1');
-        return page >= 2 ? [] : inner(html, pageUrl);
+      const calls: Array<{ cdpEndpoint?: string }> = [];
+      const spyManager: BrowserManager = {
+        ...manager,
+        withContext: (code, options, fn) => {
+          calls.push({ cdpEndpoint: options.cdpEndpoint });
+          return manager.withContext(code, options, fn);
+        },
       };
-      registerAdapter(emptyTailAdapter);
-      await harness.db.source.create({
+      await harness.db.source.update({
+        where: { code: 'test_site' },
         data: {
-          code: 'paged_site',
-          name: '翻页样例来源',
-          enabled: true,
           config: SourceConfigSchema.parse({
-            listUrls: [`${site.url}/paged?page=1`],
+            listUrls: [`${site.url}/list`],
             minIntervalMs: 3000,
-            maxItemsPerRun: 50,
-            maxPagesPerRun: 30,
+            cdpEndpoint: 'http://127.0.0.1:9222',
           }),
         },
       });
-      const source = await harness.db.source.findUniqueOrThrow({ where: { code: 'paged_site' } });
-      for (const suffix of ['a', 'b']) {
-        const id = `p1-${suffix}`;
-        await harness.db.opportunity.create({
-          data: {
-            sourceId: source.id,
-            sourceExternalId: id,
-            sourceUrl: `${site.url}/items/${id}`,
-            title: `旧条目 ${id}`,
-            description: '旧描述',
-            fingerprint: `fp-${id}`,
-            contentHash: `hash-${id}`,
-            lastSeenAt: new Date(),
-          },
-        });
-      }
-
-      await handle(payload({ sourceCode: 'paged_site' }));
-
-      const task = await latestTask();
-      expect(task.status).toBe('succeeded');
-      // 会话页 + p1(已知) + p2/p3(空) = 4 次导航后早停；p4 未访问
-      expect(task.pagesVisited).toBe(4);
-      expect(task.itemsCreated).toBe(0);
+      const spyHandle = createCollectionHandler({ ...deps, browserManager: spyManager });
+      await spyHandle(payload());
+      expect(calls[calls.length - 1]?.cdpEndpoint).toBe('http://127.0.0.1:9222');
     },
   );
 
   it(
-    '列表翻页耗尽页数预算后，详情抓取仍有独立配额',
+    '实现 collectDetail 的 Adapter 走交互式详情采集，不做详情导航',
     { timeout: 60_000 },
     async () => {
-      // 修复前：限速器把列表页与详情页合并计数，长翻页链烧光预算后
-      // 第一条详情就被 PAGE_LIMIT_REACHED 掐断（created=0 的饥饿死循环）
-      registerAdapter(createPagedAdapter());
+      registerAdapter(createInteractiveAdapter());
       await harness.db.source.create({
         data: {
-          code: 'paged_site',
-          name: '翻页样例来源',
+          code: 'interactive_site',
+          name: '交互采集样例来源',
           enabled: true,
           config: SourceConfigSchema.parse({
-            listUrls: [`${site.url}/paged?page=1`],
+            listUrls: [`${site.url}/interact-list`],
             minIntervalMs: 3000,
             maxItemsPerRun: 50,
-            maxPagesPerRun: 2, // 只够翻 2 页列表
           }),
         },
       });
 
-      await handle(payload({ sourceCode: 'paged_site' }));
+      await handle(payload({ sourceCode: 'interactive_site' }));
 
       const task = await latestTask();
       expect(task.status).toBe('succeeded');
-      // p1/p2 两页列表（预算内），4 条新条目的详情页不受列表预算影响
-      expect(task.itemsCreated).toBe(4);
+      expect(task.itemsCreated).toBe(2);
+      expect(task.detailFailed).toBe(0);
+      // 会话页 + 列表页 + 两条交互式详情（clickInPage 计入访问数），无 fetchHtml 详情导航
+      expect(task.pagesVisited).toBe(4);
+      const interactiveSource = await harness.db.source.findUniqueOrThrow({
+        where: { code: 'interactive_site' },
+      });
+      const opportunities = await harness.db.opportunity.findMany({
+        where: { sourceId: interactiveSource.id },
+      });
+      const titles = opportunities.map((row) => row.title).sort();
+      expect(titles).toEqual(['模拟岗位8001', '模拟岗位8002']);
     },
   );
+
+  function createInteractiveAdapter(): SourceAdapter {
+    const parseExternalId = (url: string): string | null =>
+      /\/jobs\/(\d+)\.html/.exec(url)?.[1] ?? null;
+    return {
+      sourceCode: 'interactive_site',
+      allowedHosts: ['127.0.0.1'],
+      loginUrl: `${site.url}/login`,
+      loginUrlPattern: /\/login(?:\/?#]|$)/,
+      challengeSelectors: [],
+      sessionCheckUrl: `${site.url}/session`,
+      isLoggedIn: () => true,
+      parseList: (html: string, pageUrl: string) => {
+        const items = [
+          ...html.matchAll(/<a data-test="job-link-(\d+)" href="(\/jobs\/\d+\.html)"/g),
+        ]
+          .map((match) => ({
+            externalId: match[1] ?? '',
+            url: new URL(match[2] ?? '', pageUrl).toString(),
+            title: `Interactive ${match[1] ?? ''}`,
+          }))
+          .filter((item) => item.externalId !== '');
+        if (items.length === 0) {
+          throw new Error('交互采集样例列表为空');
+        }
+        return items;
+      },
+      parseDetail: (raw: string, pageUrl: string) => {
+        const info = JSON.parse(raw) as {
+          jobName: string;
+          salaryDesc: string;
+          postDescription: string;
+        };
+        return {
+          externalId: parseExternalId(pageUrl) ?? '',
+          url: pageUrl,
+          title: info.jobName,
+          descriptionText: info.postDescription,
+          contentText: info.postDescription,
+          budgetText: info.salaryDesc,
+          sourceClosed: false,
+        };
+      },
+      collectDetail: async (ctx, item) => {
+        await ctx.clickInPage(`[data-test="job-link-${item.externalId}"]`);
+        // 面板可能残留上一条的数据，必须按条目匹配页面状态（encryptId 模式）；
+        // check 在页面上下文执行，目标值通过 arg 序列化传入
+        const info = await ctx.waitForPageState((target) => {
+          const state = (window as unknown as { __jobInfo?: { jobName?: string } | undefined })
+            .__jobInfo;
+          return state?.jobName === target ? state : null;
+        }, `模拟岗位${item.externalId}`);
+        return JSON.stringify(info);
+      },
+      normalize: (list, detail) => {
+        const budget = parseBudget(detail.budgetText ?? '');
+        return {
+          externalId: detail.externalId,
+          sourceUrl: detail.url,
+          title: detail.title,
+          description: detail.descriptionText,
+          detailText: detail.contentText,
+          budgetMinCents: budget.minCents,
+          budgetMaxCents: budget.maxCents,
+          budgetText: budget.text,
+          durationDays: null,
+          publishedAt: null,
+          deadlineAt: null,
+          tags: [],
+          sourceClosed: detail.sourceClosed,
+        };
+      },
+      parseExternalId,
+    };
+  }
+
+  it('翻页早停：深页为空列表时同样计入连续无新增页', { timeout: 60_000 }, async () => {
+    // 修复：空页不应重置早停计数（此前空页把计数清零导致烧光页数预算）
+    const emptyTailAdapter = createPagedAdapter();
+    const inner = emptyTailAdapter.parseList;
+    emptyTailAdapter.parseList = (html, pageUrl) => {
+      const page = Number(new URL(pageUrl).searchParams.get('page') ?? '1');
+      return page >= 2 ? [] : inner(html, pageUrl);
+    };
+    registerAdapter(emptyTailAdapter);
+    await harness.db.source.create({
+      data: {
+        code: 'paged_site',
+        name: '翻页样例来源',
+        enabled: true,
+        config: SourceConfigSchema.parse({
+          listUrls: [`${site.url}/paged?page=1`],
+          minIntervalMs: 3000,
+          maxItemsPerRun: 50,
+          maxPagesPerRun: 30,
+        }),
+      },
+    });
+    const source = await harness.db.source.findUniqueOrThrow({ where: { code: 'paged_site' } });
+    for (const suffix of ['a', 'b']) {
+      const id = `p1-${suffix}`;
+      await harness.db.opportunity.create({
+        data: {
+          sourceId: source.id,
+          sourceExternalId: id,
+          sourceUrl: `${site.url}/items/${id}`,
+          title: `旧条目 ${id}`,
+          description: '旧描述',
+          fingerprint: `fp-${id}`,
+          contentHash: `hash-${id}`,
+          lastSeenAt: new Date(),
+        },
+      });
+    }
+
+    await handle(payload({ sourceCode: 'paged_site' }));
+
+    const task = await latestTask();
+    expect(task.status).toBe('succeeded');
+    // 会话页 + p1(已知) + p2/p3(空) = 4 次导航后早停；p4 未访问
+    expect(task.pagesVisited).toBe(4);
+    expect(task.itemsCreated).toBe(0);
+  });
+
+  it('列表翻页耗尽页数预算后，详情抓取仍有独立配额', { timeout: 60_000 }, async () => {
+    // 修复前：限速器把列表页与详情页合并计数，长翻页链烧光预算后
+    // 第一条详情就被 PAGE_LIMIT_REACHED 掐断（created=0 的饥饿死循环）
+    registerAdapter(createPagedAdapter());
+    await harness.db.source.create({
+      data: {
+        code: 'paged_site',
+        name: '翻页样例来源',
+        enabled: true,
+        config: SourceConfigSchema.parse({
+          listUrls: [`${site.url}/paged?page=1`],
+          minIntervalMs: 3000,
+          maxItemsPerRun: 50,
+          maxPagesPerRun: 2, // 只够翻 2 页列表
+        }),
+      },
+    });
+
+    await handle(payload({ sourceCode: 'paged_site' }));
+
+    const task = await latestTask();
+    expect(task.status).toBe('succeeded');
+    // p1/p2 两页列表（预算内），4 条新条目的详情页不受列表预算影响
+    expect(task.itemsCreated).toBe(4);
+  });
 
   function createPagedAdapter(): SourceAdapter {
     // 页面 p1..p4，每页两条：p{N}-a / p{N}-b；p4 无下一页

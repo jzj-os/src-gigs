@@ -1,0 +1,111 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { AppError } from '@os/core';
+
+import { createBrowserManager, type BrowserManager } from './browser-manager';
+import { startTestSite, type TestSite } from '../test-site/server';
+import { registerAdapter } from '../adapters';
+import type { SourceAdapter } from '../types';
+
+// 设计扩展（boss_zhipin，2026-12-03）：详情数据无法通过直接导航 URL 获取，
+// Adapter 需要在当前页面交互（点击卡片 → 等待面板 → 读取页面全局状态）。
+// SafeContext 提供受控的 clickInPage / waitForSelectorInPage / evalInPage。
+describe('SafeContext 页面交互（集成）', () => {
+  let site: TestSite;
+  let profileDir: string;
+  let manager: BrowserManager;
+
+  beforeAll(async () => {
+    site = await startTestSite();
+    profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'os-safe-ctx-int-'));
+    registerAdapter(site.adapter);
+    registerAdapter(lazyAdapter(site));
+    manager = createBrowserManager({ profileDir, random: () => 0, sleep: async () => undefined });
+  });
+
+  afterAll(async () => {
+    await site.close();
+    fs.rmSync(profileDir, { recursive: true, force: true });
+  });
+
+  it(
+    'clickInPage → waitForSelectorInPage → evalInPage 完成一次交互式读取',
+    { timeout: 60_000 },
+    async () => {
+      const result = await manager.withContext(
+        site.adapter.sourceCode,
+        { headed: false },
+        async (ctx) => {
+          await ctx.fetchHtml(`${site.url}/interact`);
+          await ctx.clickInPage('[data-test="load-detail"]');
+          await ctx.waitForSelectorInPage('[data-test="panel"]');
+          return ctx.evalInPage(() => {
+            const state = (window as unknown as { __detail?: { ok?: boolean } }).__detail;
+            return state?.ok === true;
+          });
+        },
+      );
+      expect(result).toBe(true);
+    },
+  );
+
+  it('clickInPage 元素不存在时抛可重试的 SOURCE_UNAVAILABLE', { timeout: 60_000 }, async () => {
+    await expect(
+      manager.withContext(site.adapter.sourceCode, { headed: false }, async (ctx) => {
+        await ctx.fetchHtml(`${site.url}/interact`);
+        return ctx.clickInPage('[data-test="not-exist"]');
+      }),
+    ).rejects.toSatisfy(
+      (error: AppError) => error.code === 'SOURCE_UNAVAILABLE' && error.retryable,
+    );
+  });
+
+  it('waitForSelectorInPage 超时抛可重试的 SOURCE_UNAVAILABLE', { timeout: 60_000 }, async () => {
+    await expect(
+      manager.withContext(site.adapter.sourceCode, { headed: false }, async (ctx) => {
+        await ctx.fetchHtml(`${site.url}/interact`);
+        return ctx.waitForSelectorInPage('[data-test="not-exist"]', 500);
+      }),
+    ).rejects.toSatisfy(
+      (error: AppError) => error.code === 'SOURCE_UNAVAILABLE' && error.retryable,
+    );
+  });
+
+  it('clickInPage 受限速约束：超过 maxPagesPerRun 抛 PAGE_LIMIT_REACHED', async () => {
+    const limited = createBrowserManager({
+      profileDir,
+      random: () => 0,
+      sleep: async () => undefined,
+    });
+    await expect(
+      limited.withContext(
+        site.adapter.sourceCode,
+        { headed: false, rateLimit: { maxPagesPerRun: 1 } },
+        async (ctx) => {
+          await ctx.fetchHtml(`${site.url}/interact`);
+          return ctx.clickInPage('[data-test="load-detail"]');
+        },
+      ),
+    ).rejects.toSatisfy((error: AppError) => error.code === 'PAGE_LIMIT_REACHED');
+  });
+
+  it('fetchHtml 等待 adapter.readySelector 出现后再返回内容', { timeout: 60_000 }, async () => {
+    const result = await manager.withContext('lazy_site', { headed: false }, (ctx) =>
+      ctx.fetchHtml(`${site.url}/lazy`),
+    );
+    expect(result.html).toContain('data-test="lazy-ready"');
+  });
+});
+
+/** test_site 的副本，额外声明 readySelector（客户端延迟渲染页面） */
+function lazyAdapter(site: TestSite): SourceAdapter {
+  return {
+    ...site.adapter,
+    sourceCode: 'lazy_site',
+    readySelector: '[data-test="lazy-ready"]',
+  };
+}
