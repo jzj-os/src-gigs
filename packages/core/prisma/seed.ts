@@ -24,7 +24,13 @@ export async function seedDatabase(db: Db): Promise<void> {
     // 不自行启动浏览器。minIntervalMs 降低到 5s：列表 + 详情点击都受限速，
     // 8s 默认会让单轮 15 条详情采完超过 3 分钟。
     boss_zhipin: SourceConfigSchema.parse({
-      listUrls: ['https://www.zhipin.com/web/geek/jobs?city=101020100&query=兼职'],
+      // 多精准关键词（2026-12-03）：泛"兼职"搜出来的是店员/客服类，全部被
+      // 分类淘汰；换成软件/AI 相关兼职搜索词（仿 zbj_jianzhi 多关键词模式）
+      listUrls: [
+        'https://www.zhipin.com/web/geek/jobs?city=101020100&query=兼职%20开发',
+        'https://www.zhipin.com/web/geek/jobs?city=101020100&query=Python%20兼职',
+        'https://www.zhipin.com/web/geek/jobs?city=101020100&query=AI%20兼职',
+      ],
       cdpEndpoint: 'http://127.0.0.1:9222',
       minIntervalMs: 5000,
     }),
