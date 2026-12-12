@@ -7,6 +7,7 @@ import { AppError } from './errors';
 export interface AppConfig {
   readonly databaseUrl: string;
   readonly serverPort: number;
+  readonly serverHost: string;
   readonly adminPassword: string;
   readonly cookieSecret: string;
   readonly integrationToken: string | null;
@@ -59,6 +60,7 @@ const webhookUrlCheck = z
 const envSchema = z.object({
   DATABASE_URL: z.preprocess(emptyToUndefined, z.string().min(1)),
   SERVER_PORT: num(z.coerce.number().int().min(1).max(65535).default(3100)),
+  SERVER_HOST: optStr.default('127.0.0.1'),
   ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(12)),
   COOKIE_SECRET: z.preprocess(emptyToUndefined, z.string().min(32)),
   INTEGRATION_TOKEN: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
@@ -109,6 +111,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   return {
     databaseUrl: v.DATABASE_URL,
     serverPort: v.SERVER_PORT,
+    serverHost: v.SERVER_HOST,
     adminPassword: v.ADMIN_PASSWORD,
     cookieSecret: v.COOKIE_SECRET,
     integrationToken: v.INTEGRATION_TOKEN ?? null,

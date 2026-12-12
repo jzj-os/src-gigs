@@ -59,6 +59,7 @@ describe('loadConfig', () => {
     const config = loadConfig(validEnv());
 
     expect(config.serverPort).toBe(3100);
+    expect(config.serverHost).toBe('127.0.0.1');
     expect(config.llm.api).toBe('openai-completions');
     expect(config.llm.provider).toBe('custom');
     expect(config.llm.maxOutputTokens).toBe(8000);
@@ -128,6 +129,7 @@ describe('loadConfig', () => {
     const config = loadConfig(
       validEnv({
         SERVER_PORT: '3200',
+        SERVER_HOST: '0.0.0.0',
         LLM_FAKE: 'true',
         LLM_MAX_OUTPUT_TOKENS: '4000',
         LLM_COST_INPUT_PER_MTOK: '1.5',
@@ -136,6 +138,7 @@ describe('loadConfig', () => {
     );
 
     expect(config.serverPort).toBe(3200);
+    expect(config.serverHost).toBe('0.0.0.0');
     expect(config.llm.fake).toBe(true);
     expect(config.llm.maxOutputTokens).toBe(4000);
     expect(config.llm.costInputPerMTok).toBe(1.5);
