@@ -25,7 +25,12 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
-      include: ['packages/*/src/**', 'apps/server/src/**', 'apps/worker/src/**'],
+      include: [
+        'packages/*/src/**',
+        'apps/server/src/**',
+        'apps/worker/src/**',
+        'apps/mcp/src/**',
+      ],
       exclude: [
         '**/index.ts',
         '**/src/main.ts',
