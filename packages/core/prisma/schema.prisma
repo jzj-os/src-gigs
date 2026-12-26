@@ -301,3 +301,189 @@ model OutboxEvent {
   @@index([eventType, entityId])
   @@map("outbox_events")
 }
+
+// ───────────── RL 专家平台监测（10-rl-monitor.md）─────────────
+// 监测条目按「站点 × 账号 × 栏目 × 外部键」区分，与 opportunities 的商机漏斗互不关联。
+
+enum RlChannel {
+  projects // 项目大厅
+  notices // 通知
+}
+
+enum RlCheckStatus {
+  ok
+  login_required
+  identity_unknown
+  blocked
+  partial
+  layout_changed
+  network_error
+}
+
+enum RlCoverage {
+  complete
+  partial
+  none
+}
+
+enum RlEventKind {
+  discovered // 新发现
+  now_open // 现可参与：满员 / 未开放 / 资格受限 → 可接
+  reopened // 重新开放：明确关闭 → 开放
+  reappeared // 再次出现：缺失后重新出现
+  not_seen // 本轮未见
+  still_not_seen // 持续未见（连续两次）
+  deadline_moved_up // 截止时间提前
+  state_changed // 其他状态变化
+}
+
+enum RlReminderStatus {
+  pending
+  sent
+  dismissed
+}
+
+/// 账号绑定：一个平台的一个专家账号一行，account 为本地别名（如 main）。
+/// identityDigest 是页面稳定身份标识的本地摘要，不保存原始标识、Cookie 或凭据。
+model RlAccount {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  site            String
+  account         String
+  enabled         Boolean          @default(false)
+  scheduleEnabled Boolean          @default(false) @map("schedule_enabled")
+  headed          Boolean          @default(false)
+  cdpEndpoint     String?          @map("cdp_endpoint")
+  identityDigest  String?          @map("identity_digest")
+  identityBoundAt DateTime?        @map("identity_bound_at") @db.Timestamptz(3)
+  /// 最近一次账号级认证结论（登录失效 / 身份未确认 / 恢复）的时间；
+  /// 更早的批次（跨栏目延迟到达）只更新自己栏目，不改变账号暂停
+  authOutcomeAt   DateTime?        @map("auth_outcome_at") @db.Timestamptz(3)
+  pausedReason    String?          @map("paused_reason")
+  backoffUntil    DateTime?        @map("backoff_until") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  channelStates   RlChannelState[]
+  checks          RlCheck[]
+  items           RlItem[]
+  events          RlEvent[]
+  reminders       RlReminder[]
+
+  @@unique([site, account])
+  @@map("rl_accounts")
+}
+
+/// 栏目当前状态与基线指针（保留至用户清除，不受日志保留期影响）。
+/// last* 是最近一次尝试的结果；lastSuccessAt 是最近一次完整成功的时间。
+model RlChannelState {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  accountId     String         @map("account_id") @db.Uuid
+  channel       RlChannel
+  scope         String
+  lastRunId     String?        @map("last_run_id")
+  lastAttemptAt DateTime?      @map("last_attempt_at") @db.Timestamptz(3)
+  lastStatus    RlCheckStatus? @map("last_status")
+  lastCoverage  RlCoverage?    @map("last_coverage")
+  lastDetail    String?        @map("last_detail")
+  lastSuccessAt DateTime?      @map("last_success_at") @db.Timestamptz(3)
+  account       RlAccount      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, channel, scope])
+  @@map("rl_channel_states")
+}
+
+/// 栏目检查记录（运行日志，保留 14 天）。
+/// 批次唯一键：账号 × runId × 栏目 × 筛选范围，重复上报不重复入库。
+model RlCheck {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  accountId String        @map("account_id") @db.Uuid
+  runId     String
+  channel   RlChannel
+  scope     String
+  checkedAt DateTime      @db.Timestamptz(3)
+  status    RlCheckStatus
+  coverage  RlCoverage
+  pages     Int
+  itemCount Int           @default(0) @map("item_count")
+  detail    String?
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  account   RlAccount     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, runId, channel, scope])
+  @@index([createdAt])
+  @@map("rl_checks")
+}
+
+/// 监测条目：当前基线与历史（保留至用户清除）。
+/// 身份键优先业务 ID，其次稳定详情路径，最后规范化标题组合；
+/// 名额、倒计时、排序和未读标记不参与身份判定。
+model RlItem {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  accountId          String    @map("account_id") @db.Uuid
+  channel            RlChannel
+  scope              String
+  itemKey            String    @map("item_key")
+  keyKind            String    @map("key_kind") // id | path | title
+  suspectedDuplicate Boolean   @default(false) @map("suspected_duplicate")
+  title              String
+  url                String?
+  state              String?
+  rawState           String?   @map("raw_state")
+  summary            String?
+  publishedAt        DateTime? @map("published_at") @db.Timestamptz(3)
+  unread             Boolean?
+  deadline           DateTime? @db.Timestamptz(3)
+  direction          String?
+  requirement        String?
+  quota              String?
+  reward             String?
+  firstSeenAt        DateTime  @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt         DateTime  @map("last_seen_at") @db.Timestamptz(3)
+  /// 连续完整读取中未出现的次数；0 表示在最近一次完整列表里
+  missStreak         Int       @default(0) @map("miss_streak")
+  /// 递增变化序号：与条目键一起为事件去重
+  changeSeq          Int       @default(0) @map("change_seq")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  account            RlAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  events             RlEvent[]
+
+  @@unique([accountId, channel, scope, itemKey])
+  @@index([accountId, channel, scope, missStreak])
+  @@map("rl_items")
+}
+
+/// 变化事件（保留 90 天）。item 是当时的脱敏条目快照，条目后来消失也可回查。
+model RlEvent {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  itemId    String    @map("item_id") @db.Uuid
+  accountId String    @map("account_id") @db.Uuid
+  channel   RlChannel
+  scope     String
+  itemKey   String    @map("item_key")
+  seq       Int
+  kind      RlEventKind
+  at        DateTime  @db.Timestamptz(3)
+  item      Json
+  itemRow   RlItem    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  account   RlAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  reminder  RlReminder?
+
+  @@unique([itemId, seq])
+  @@index([at])
+  @@map("rl_events")
+}
+
+model RlReminder {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  eventId   String?          @unique @map("event_id") @db.Uuid
+  accountId String           @map("account_id") @db.Uuid
+  kind      String
+  status    RlReminderStatus @default(pending)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt    DateTime?        @map("sent_at") @db.Timestamptz(3)
+  event     RlEvent?         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  account   RlAccount        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@map("rl_reminders")
+}

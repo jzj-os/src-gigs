@@ -1,6 +1,14 @@
 export { clearQueue, clearSchedules, clearTables, TEST_DATABASE_URL } from './db';
 export { createDb, type Db } from '../db/client';
-export { makeSourceInput, makeOpportunityInput } from './factories';
+export {
+  makeOpportunityInput,
+  makeRlFailedBatch,
+  makeRlNoticeItem,
+  makeRlNoticesBatch,
+  makeRlProjectItem,
+  makeRlProjectsBatch,
+  makeSourceInput,
+} from './factories';
 export {
   createDomainHarness,
   seedSettings,

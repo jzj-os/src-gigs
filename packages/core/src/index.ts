@@ -100,3 +100,21 @@ export {
 } from './events/dispatcher';
 export { sign, verify, SIGNATURE_TOLERANCE_SECONDS, type VerifyHeaders } from './events/signature';
 export { sendWebhookTest, type WebhookTestRequest } from './events/webhook-test';
+
+// 10-rl-monitor.md：RL 专家平台监测——采集批次入库、快照导出、数据保留。
+// 不依赖数据库的纯查询见 @os/core/rl（只读 MCP 使用）。
+export { ingestRlBatch, type RlIngestOutcome, type RlIngestResult } from './domain/rl/ingest';
+export {
+  buildRlSnapshot,
+  writeRlSnapshot,
+  type RlExportWriteOutcome,
+} from './domain/rl/export';
+export {
+  applyRlRetention,
+  RL_CHECK_LOG_RETENTION_DAYS,
+  RL_EVENT_RETENTION_DAYS,
+  type RlRetentionResult,
+} from './domain/rl/retention';
+export { identityDigest, verifyIdentity, type IdentityVerdict } from './domain/rl/identity';
+export { itemIdentity, type RlItemIdentity, type RlKeyKind } from './domain/rl/item-key';
+export { safeRlUrl } from './domain/rl/redact';

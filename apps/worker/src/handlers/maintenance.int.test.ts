@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { MaintenancePayload } from '@os/core';
-import { createLogger } from '@os/core';
-import { createDomainHarness, makeOpportunityInput, type DomainHarness } from '@os/core/testing';
+import { createLogger, ingestRlBatch } from '@os/core';
+import {
+  createDomainHarness,
+  makeOpportunityInput,
+  makeRlProjectItem,
+  makeRlProjectsBatch,
+  type DomainHarness,
+} from '@os/core/testing';
 
 import { createMaintenanceHandler, type MaintenanceHandlerDeps } from './maintenance';
 
@@ -183,5 +189,26 @@ describe('maintenance handler（集成）', () => {
     expect(opportunity.latestScore).toBeGreaterThan(10);
     expect(await harness.db.score.count()).toBe(2);
     expect(await harness.db.outboxEvent.count()).toBe(0);
+  });
+
+  it('daily：清理超过保留期的 RL 检查日志（14 天）与事件（90 天），条目保留', async () => {
+    await harness.db.rlAccount.create({
+      data: { site: 'talents_ai', account: 'main', enabled: true },
+    });
+    const item = (id: string) => makeRlProjectItem({ id, title: `项目 ${id}` });
+    await ingestRlBatch(harness.db, makeRlProjectsBatch({ items: [item('A')] }));
+    await ingestRlBatch(harness.db, makeRlProjectsBatch({ items: [item('A'), item('C')] }));
+    await harness.db.rlCheck.updateMany({
+      data: { createdAt: new Date(FIXED_NOW.getTime() - 15 * DAY_MS) },
+    });
+    await harness.db.rlEvent.updateMany({
+      data: { at: new Date(FIXED_NOW.getTime() - 91 * DAY_MS) },
+    });
+
+    await handle({ task: 'daily' });
+
+    expect(await harness.db.rlCheck.count()).toBe(0);
+    expect(await harness.db.rlEvent.count()).toBe(0);
+    expect(await harness.db.rlItem.count()).toBe(2);
   });
 });

@@ -6,6 +6,7 @@ import { createBrowserManager, registerBuiltinAdapters } from '@os/collectors';
 
 import { runSourceLogin } from './source-login';
 import { runSourceCapture } from './source-capture';
+import { registerRlCommands } from './rl-commands';
 import { createCollectionHandler } from '../handlers/collection';
 
 // 06-collector.md §7：CLI 面向用户的输出用 console.log（AGENTS.md §4 允许）。
@@ -95,7 +96,30 @@ program
     }
   });
 
-program.parseAsync(process.argv).catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
+// 10-rl-monitor.md：RL 监测命令（账号绑定、导出快照、阅读报告）。
+// 依赖按需创建：不执行 rl 命令时不需要数据库连接。
+let rlDb: ReturnType<typeof createDb> | null = null;
+registerRlCommands(program, () => {
+  const config = loadConfig();
+  rlDb ??= createDb(config.databaseUrl);
+  return {
+    db: rlDb,
+    snapshotPath: config.rlMonitorSnapshot,
+    now: () => new Date(),
+    out: (line) => console.log(line),
+    err: (line) => console.error(line),
+    setExitCode: (code) => {
+      process.exitCode = code;
+    },
+  };
 });
+
+program
+  .parseAsync(process.argv)
+  .then(async () => {
+    await rlDb?.$disconnect();
+  })
+  .catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });

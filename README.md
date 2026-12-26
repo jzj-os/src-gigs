@@ -53,7 +53,7 @@ pnpm dev
 | `pnpm db:migrate` / `pnpm db:migrate:test` | 迁移 dev / 测试库 |
 | `pnpm db:seed` | 写入种子数据（可重复执行） |
 | `pnpm db:up` | 启动 docker-compose 里的 Postgres |
-| `pnpm cli …` | 采集 CLI（见下文） |
+| `pnpm cli …` | 采集 CLI 与 RL 监测 CLI（见下文） |
 | `pnpm try "<需求文本>"` | 手动跑一次真实 LLM 分析（需配置 LLM 环境变量，不进 CI） |
 
 ## 来源登录（浏览器采集的前置步骤）
@@ -65,6 +65,26 @@ pnpm cli source:login programmer_inn   # 或 zbj（猪八戒网）
 pnpm cli source:capture <code> <url>   # 保存脱敏页面 Fixture 到 fixtures/
 pnpm cli source:collect <code>         # 前台执行一次真实采集并打印统计
 ```
+
+## RL 专家平台监测（战机哨数据源）
+
+`docs/design/10-rl-monitor.md` 的数据侧：采集批次入库、变化判定、快照导出，以及给事业助理用的只读 MCP。状态（2026-12-26）：**T-22 契约与 MCP、T-23 持久化与导出已实现；T-24 两站采集、T-25 调度尚未开始**（等 Career 用模拟样例验收，再由负责人登录核对真实页面）。
+
+```bash
+pnpm cli rl:account add talents_ai [main]   # 绑定平台账号：默认启用、调度关闭
+pnpm cli rl:account list                    # 各账号与两个栏目的检查状态
+pnpm cli rl:export                          # 从数据库导出脱敏快照（原子替换）
+pnpm cli rl:report [view] [site]            # 读取快照打印报告：overview|projects|notices|changes|health
+```
+
+只读 MCP 只提供一个工具 `query_rl`，读取快照文件，不打开网页、不执行 SQL：
+
+```bash
+pnpm --filter @os/mcp start                 # stdio；读 RL_MONITOR_SNAPSHOT（默认平台路径）
+pnpm --filter @os/mcp build                 # 单文件 dist/main.cjs，可不带 node_modules 部署：node dist/main.cjs
+```
+
+快照结构与工具入出参以 `docs/design/rl-v1.example.json` 和 `packages/shared/src/rl/` 为准。只保存账号别名、标题、必要摘要、状态、时间、业务 ID 与站内 https 链接；不保存 Cookie、凭据、整页或题目正文。
 
 ## 环境变量
 
@@ -80,10 +100,11 @@ pnpm cli source:collect <code>         # 前台执行一次真实采集并打印
 apps/
 ├── server/        # Fastify API + 托管 Web 构建产物
 ├── web/           # React SPA（商机、来源、任务中心、设置、收益统计）
-└── worker/        # 采集/分析/通知 worker + 采集 CLI
+├── mcp/           # 只读 MCP（query_rl）：事业助理查询 RL 监测快照
+└── worker/        # 采集/分析/通知 worker + 采集 CLI + RL 监测 CLI
 packages/
 ├── core/          # 领域模型、评分、Prisma、队列封装
-├── shared/        # Zod schema（API、配置、LLM 输出）
+├── shared/        # Zod schema（API、配置、LLM 输出、RL 监测契约）
 ├── collectors/    # 来源 Adapter（Playwright 采集）
 └── skills/        # LLM Skills 提示词
 docs/              # PRD、概要设计、分模块设计、WEBHOOK

@@ -18,6 +18,13 @@ export async function clearSchedules(db: Db): Promise<void> {
 }
 
 export async function clearTables(db: Db): Promise<void> {
+  // RL 监测表（10-rl-monitor.md）：先删子表再删账号
+  await db.rlReminder.deleteMany();
+  await db.rlEvent.deleteMany();
+  await db.rlCheck.deleteMany();
+  await db.rlChannelState.deleteMany();
+  await db.rlItem.deleteMany();
+  await db.rlAccount.deleteMany();
   await db.executionRecord.deleteMany();
   await db.score.deleteMany();
   await db.decision.deleteMany();
