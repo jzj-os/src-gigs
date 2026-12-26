@@ -19,6 +19,7 @@
 | [07-api.md](07-api.md) | REST 端点、认证、Webhook |
 | [08-web.md](08-web.md) | 页面与交互 |
 | [09-tasks.md](09-tasks.md) | 21 个实施任务，按顺序执行 |
+| [10-rl-monitor.md](10-rl-monitor.md) | 战机哨 RL 数据源扩展（提案） |
 
 ## 相对 HLD 的调整
 
