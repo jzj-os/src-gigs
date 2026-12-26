@@ -1,6 +1,5 @@
 import { AppError } from '@os/core';
 
-import type { SourceAdapter } from '../types';
 import type { CollectPage } from './collect-page';
 import { SOURCE_UNAVAILABLE, UNEXPECTED_REDIRECT, evaluateGuards, hostOf } from './guards';
 import type { RateLimiter } from './rate-limit';
@@ -9,6 +8,17 @@ import type { RateLimiter } from './rate-limit';
 // fetchHtml = 域名白名单检查 → 等待限速 → goto → §2.3 安全检测。
 // 只返回 {url, html}；Adapter 的解析全部基于 HTML 字符串，在线采集和
 // Fixture 测试共用同一套解析代码。
+/** SafeContext 需要的适配器能力子集：订单 Adapter（SourceAdapter）与 RL 站点适配器都满足 */
+export interface SafeContextAdapter {
+  readonly allowedHosts: readonly string[];
+  readonly loginUrlPattern: RegExp;
+  readonly challengeSelectors: readonly string[];
+  readonly readySelector?: string;
+  readonly afterListReady?: (page: CollectPage) => Promise<void>;
+  readonly scrollForFullList?: boolean;
+  readonly trustedClicks?: boolean;
+}
+
 export interface SafeContextFetchOptions {
   readonly scrollToBottom?: boolean;
   /** 跳过 §2.3 安全检测（仅 source:login 打开登录页时使用） */
@@ -35,6 +45,14 @@ export interface SafeContext {
   evalInPage<T>(fn: () => T): Promise<T>;
   /** 等待一段时间（页面跳转等异步动作的缓冲） */
   waitForTimeout(ms: number): Promise<void>;
+  /**
+   * 等待页面上的客户端跳转结束（如前端路由守卫在会话接口返回后跳登录页）：
+   * 地址连续 stableMs 不变即认为稳定，最多等 maxMs。只读，不导航、不计入限速。
+   */
+  awaitSettled(options?: { readonly stableMs?: number; readonly maxMs?: number }): Promise<{
+    url: string;
+    html: string;
+  }>;
 }
 
 const NAVIGATION_TIMEOUT_MS = 60_000;
@@ -42,6 +60,9 @@ const SCROLL_SETTLE_MS = 800;
 const CLICK_TIMEOUT_MS = 15_000;
 const DEFAULT_WAIT_TIMEOUT_MS = 10_000;
 const READY_SELECTOR_TIMEOUT_MS = 15_000;
+const SETTLE_STABLE_MS = 1500;
+const SETTLE_MAX_MS = 10_000;
+const SETTLE_POLL_MS = 250;
 const STATE_POLL_INTERVAL_MS = 100;
 // scrollForFullList：单轮滚动后的稳定判定轮数与轮数上限（zhipin 实测
 // 每轮 +15 条；用户要求默认滚动 5 页 ≈ 75 条/入口，2026-12-03）
@@ -50,7 +71,7 @@ const SCROLL_MAX_ROUNDS = 5;
 
 export function createSafeContext(
   page: CollectPage,
-  adapter: SourceAdapter,
+  adapter: SafeContextAdapter,
   limiter: RateLimiter,
 ): SafeContext {
   return {
@@ -157,10 +178,27 @@ export function createSafeContext(
     async waitForTimeout(ms) {
       await page.waitForTimeout(ms);
     },
+    async awaitSettled(options = {}) {
+      const stableMs = options.stableMs ?? SETTLE_STABLE_MS;
+      const maxMs = options.maxMs ?? SETTLE_MAX_MS;
+      const startedAt = Date.now();
+      let lastUrl = page.url();
+      let lastChangeAt = startedAt;
+      // 地址连续 stableMs 不变即稳定；超过 maxMs 按当前状态返回
+      while (Date.now() - lastChangeAt < stableMs && Date.now() - startedAt < maxMs) {
+        await page.waitForTimeout(SETTLE_POLL_MS);
+        const current = page.url();
+        if (current !== lastUrl) {
+          lastUrl = current;
+          lastChangeAt = Date.now();
+        }
+      }
+      return { url: page.url(), html: await page.content() };
+    },
   };
 }
 
-async function waitReadySelector(page: CollectPage, adapter: SourceAdapter): Promise<void> {
+async function waitReadySelector(page: CollectPage, adapter: SafeContextAdapter): Promise<void> {
   if (adapter.readySelector === undefined) {
     return;
   }
@@ -178,7 +216,7 @@ async function waitReadySelector(page: CollectPage, adapter: SourceAdapter): Pro
 
 async function findChallengeSelector(
   page: CollectPage,
-  adapter: SourceAdapter,
+  adapter: SafeContextAdapter,
 ): Promise<string | null> {
   for (const selector of adapter.challengeSelectors) {
     if ((await page.$(selector)) !== null) {
