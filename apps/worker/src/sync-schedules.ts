@@ -8,7 +8,7 @@
 // 对比与增删的语义与设计一致。
 //
 // 说明：pg-boss 12 的 schedule() 对 (name, key) 是 upsert，cron 变化直接重新调用即可。
-import { COLLECTION_QUEUE, createLogger, type Boss, type Db } from '@os/core';
+import { COLLECTION_QUEUE, createLogger, RL_MONITOR_QUEUE, type Boss, type Db } from '@os/core';
 import { SourceConfigSchema } from '@os/shared';
 
 export const SCHEDULE_KEY_PREFIX = 'collection-schedule/';
@@ -93,15 +93,20 @@ export function startScheduleSync(
 ): { stop: () => void } {
   const { intervalMs = SOURCE_SYNC_INTERVAL_MS, tz = DEFAULT_TZ } = options;
   const log = options.log ?? createLogger('worker');
+  const report = (label: string) => (result: { registered: number; removed: number }) => {
+    if (result.registered + result.removed > 0) {
+      log.info({ ...result }, `${label}完成`);
+    }
+  };
   const run = (): Promise<void> =>
-    syncSourceSchedules(boss, db, tz)
-      .then((result) => {
-        if (result.registered + result.removed > 0) {
-          log.info({ ...result }, '来源 cron 同步完成');
-        }
-      })
+    Promise.all([
+      syncSourceSchedules(boss, db, tz).then(report('来源 cron 同步')),
+      // 10-rl-monitor.md：RL 监测默认关闭调度，有账号开启后才注册轮询
+      syncRlSchedule(boss, db, tz).then(report('RL 监测调度同步')),
+    ])
+      .then(() => undefined)
       .catch((error: unknown) => {
-        log.error({ err: error }, '来源 cron 同步失败');
+        log.error({ err: error }, 'cron 同步失败（来源 / RL 监测）');
       });
   void run();
   const timer = setInterval(() => void run(), intervalMs);
@@ -110,4 +115,36 @@ export function startScheduleSync(
       clearInterval(timer);
     },
   };
+}
+
+// 10-rl-monitor.md「每轮流程」「T-25 调度和扩面」：RL 监测默认关闭调度。
+// 只有至少一个「已启用且开启调度」的账号存在，才在 rl-monitor 队列上注册一个每 15 分钟的轮询；
+// 每个站点是否到期由 handler 按该站点的间隔判断（阶段 1 每 15 分钟、阶段 2 每小时、阶段 3 每日）。
+// 全部关闭后移除。pg-boss 12 的 schedule 名必须等于队列名，这里同样用 options.key 区分。
+export const RL_SCHEDULE_KEY = 'rl-monitor-schedule';
+export const RL_SCHEDULE_CRON = '*/15 * * * *';
+
+export async function syncRlSchedule(
+  boss: Boss,
+  db: Db,
+  tz: string = DEFAULT_TZ,
+): Promise<{ registered: number; removed: number }> {
+  const wanted =
+    (await db.rlAccount.count({ where: { enabled: true, scheduleEnabled: true } })) > 0;
+  const existing = await boss.getSchedules(RL_MONITOR_QUEUE);
+  const current = existing.find((schedule) => schedule.key === RL_SCHEDULE_KEY);
+  if (wanted && current === undefined) {
+    await boss.schedule(
+      RL_MONITOR_QUEUE,
+      RL_SCHEDULE_CRON,
+      { trigger: 'schedule' },
+      { tz, key: RL_SCHEDULE_KEY, singletonKey: 'rl-monitor' },
+    );
+    return { registered: 1, removed: 0 };
+  }
+  if (!wanted && current !== undefined) {
+    await boss.unschedule(RL_MONITOR_QUEUE, RL_SCHEDULE_KEY);
+    return { registered: 0, removed: 1 };
+  }
+  return { registered: 0, removed: 0 };
 }

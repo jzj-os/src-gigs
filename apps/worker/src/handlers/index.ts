@@ -1,5 +1,17 @@
-import type { AnalysisPayload, Boss, CollectionPayload, MaintenancePayload } from '@os/core';
-import { ANALYSIS_QUEUE, COLLECTION_QUEUE, MAINTENANCE_QUEUE, QUEUE_DEFINITIONS } from '@os/core';
+import type {
+  AnalysisPayload,
+  Boss,
+  CollectionPayload,
+  MaintenancePayload,
+  RlMonitorPayload,
+} from '@os/core';
+import {
+  ANALYSIS_QUEUE,
+  COLLECTION_QUEUE,
+  MAINTENANCE_QUEUE,
+  QUEUE_DEFINITIONS,
+  RL_MONITOR_QUEUE,
+} from '@os/core';
 
 import type { JobInfo } from './job-info';
 
@@ -9,6 +21,8 @@ export interface WorkerHandlers {
   collection(payload: CollectionPayload): Promise<void>;
   analysis(payload: AnalysisPayload, job: JobInfo): Promise<void>;
   maintenance(payload: MaintenancePayload): Promise<void>;
+  /** 10-rl-monitor.md：RL 监测。未提供时不注册该队列（旧行为不变） */
+  rlMonitor?(payload: RlMonitorPayload): Promise<void>;
 }
 
 type JobWithMetadata = { data: unknown; retryCount: number; retryLimit: number };
@@ -50,6 +64,18 @@ export async function registerHandlers(boss: Boss, handlers: WorkerHandlers): Pr
       }
     },
   );
+  const rlMonitor = handlers.rlMonitor;
+  if (rlMonitor !== undefined) {
+    await boss.work(
+      RL_MONITOR_QUEUE,
+      { localConcurrency: QUEUE_DEFINITIONS.rlMonitor.localConcurrency },
+      async (jobs) => {
+        for (const job of asArray(jobs)) {
+          await rlMonitor(job.data as RlMonitorPayload);
+        }
+      },
+    );
+  }
 }
 
 function asArray(jobs: unknown): JobWithMetadata[] {

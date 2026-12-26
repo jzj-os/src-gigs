@@ -1,3 +1,4 @@
+import { RlAccountSchema, RlSiteSchema } from '@os/shared';
 import { z } from 'zod';
 
 // 03-domain.md §7：队列名、payload schema、单例键。
@@ -5,6 +6,7 @@ import { z } from 'zod';
 export const COLLECTION_QUEUE = 'collection';
 export const ANALYSIS_QUEUE = 'analysis';
 export const MAINTENANCE_QUEUE = 'maintenance';
+export const RL_MONITOR_QUEUE = 'rl-monitor';
 
 export const CollectionTriggerSchema = z.enum(['manual', 'schedule', 'cli', 'url']);
 export type CollectionTrigger = z.infer<typeof CollectionTriggerSchema>;
@@ -30,6 +32,17 @@ export type MaintenanceTask = z.infer<typeof MaintenanceTaskSchema>;
 
 export const MaintenancePayloadSchema = z.object({ task: MaintenanceTaskSchema });
 export type MaintenancePayload = z.infer<typeof MaintenancePayloadSchema>;
+
+// 10-rl-monitor.md：RL 监测一轮检查。site / account 可选，省略即检查全部启用的账号。
+export const RlMonitorTriggerSchema = z.enum(['manual', 'schedule', 'cli']);
+export type RlMonitorTrigger = z.infer<typeof RlMonitorTriggerSchema>;
+// strict：站点与账号写错（或拼错参数名）时直接拒绝，而不是悄悄检查全部账号
+export const RlMonitorPayloadSchema = z.strictObject({
+  trigger: RlMonitorTriggerSchema,
+  site: RlSiteSchema.optional(),
+  account: RlAccountSchema.optional(),
+});
+export type RlMonitorPayload = z.infer<typeof RlMonitorPayloadSchema>;
 
 // pg-boss 12：重试与超时是队列属性（createQueue），并发是 worker 属性（localConcurrency）
 export interface QueueRetryOptions {
@@ -80,6 +93,15 @@ export const QUEUE_DEFINITIONS = {
     singletonSeconds: 30 * 60,
     localConcurrency: 1,
     queueOptions: { expireInSeconds: 30 * 60, retryLimit: 0, retryDelay: 0, retryBackoff: false },
+  },
+  rlMonitor: {
+    // 每个浏览器串行检查：整轮全局单例，不重试（下一轮调度会再来）
+    name: RL_MONITOR_QUEUE,
+    schema: RlMonitorPayloadSchema,
+    singletonKey: () => 'rl-monitor',
+    singletonSeconds: 15 * 60,
+    localConcurrency: 1,
+    queueOptions: { expireInSeconds: 15 * 60, retryLimit: 0, retryDelay: 0, retryBackoff: false },
   },
 } as const;
 

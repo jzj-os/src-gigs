@@ -68,14 +68,21 @@ pnpm cli source:collect <code>         # 前台执行一次真实采集并打印
 
 ## RL 专家平台监测（战机哨数据源）
 
-`docs/design/10-rl-monitor.md` 的数据侧：采集批次入库、变化判定、快照导出，以及给事业助理用的只读 MCP。状态（2026-12-26）：**T-22 契约与 MCP、T-23 持久化与导出已实现；T-24 两站采集、T-25 调度尚未开始**（等 Career 用模拟样例验收，再由负责人登录核对真实页面）。
+`docs/design/10-rl-monitor.md`：RL 专家平台的只读监测——采集、变化判定、快照导出，以及给事业助理用的只读 MCP。状态（2026-12-27）：**T-22 契约与 MCP、T-23 持久化与导出、T-24 采集框架与两站适配器、T-25 调度均已实现并测试**；两站的**项目大厅 / 通知 / 账号识别点仍待负责人登录后现场核对**（见下文「待登录核对」）。
 
 ```bash
 pnpm cli rl:account add talents_ai [main]   # 绑定平台账号：默认启用、调度关闭
 pnpm cli rl:account list                    # 各账号与两个栏目的检查状态
+pnpm cli rl:check [site] [account]          # 立即检查一轮（可只查某个站点或账号）
+pnpm cli rl:login <site> [account]          # 打开该账号的专属浏览器窗口，本人登录后按回车
+pnpm cli rl:schedule <site> <on|off>        # 按站点开启 / 关闭定时检查（默认关闭）
 pnpm cli rl:export                          # 从数据库导出脱敏快照（原子替换）
 pnpm cli rl:report [view] [site]            # 读取快照打印报告：overview|projects|notices|changes|health
 ```
+
+**待登录核对**：TalentsAI 与晓天睿士目前只核实了未登录一侧（入口、登录跳转、登录方式，2026-12-27 用全新配置实测）。项目大厅、通知列表和账号识别点只在登录后可见，按设计不做猜测：采集时如实报告「待现场核对」，不会用猜的选择器去读真实平台。核对步骤：`pnpm cli rl:login talents_ai` 登录 → 告知实现者 → 依据真实页面补齐适配器（`packages/collectors/src/rl/site-adapters/`）。其余六个站点尚未登记适配器。
+
+检查规则：每个「站点 × 账号」一个专属浏览器配置（`BROWSER_PROFILE_DIR/rl/<site>/<account>`），平台要求 Edge 的站点只用 Edge、不可用时明确报错；未登录 / 被拦截 / 身份无法确认时都不采集、不清空已有结果；验证码与风控后该账号退避一小时。调度默认关闭，时段为上海时间 08:00–23:00，间隔按站点阶段（15 分钟 / 每小时 / 每日）。
 
 只读 MCP 只提供一个工具 `query_rl`，读取快照文件，不打开网页、不执行 SQL：
 

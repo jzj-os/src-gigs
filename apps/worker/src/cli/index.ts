@@ -2,7 +2,12 @@ import { createInterface } from 'node:readline/promises';
 
 import { Command } from 'commander';
 import { createBoss, createDb, createLogger, destroyBoss, loadConfig } from '@os/core';
-import { createBrowserManager, registerBuiltinAdapters } from '@os/collectors';
+import {
+  createBrowserManager,
+  createRlBrowserManager,
+  getRlSiteAdapter,
+  registerBuiltinAdapters,
+} from '@os/collectors';
 
 import { runSourceLogin } from './source-login';
 import { runSourceCapture } from './source-capture';
@@ -111,6 +116,9 @@ registerRlCommands(program, () => {
     setExitCode: (code) => {
       process.exitCode = code;
     },
+    createBrowser: () => createRlBrowserManager({ profileDir: config.browserProfileDir }),
+    getAdapter: getRlSiteAdapter,
+    waitForConfirm: () => waitForEnter('在浏览器窗口里完成登录后，回到这里按回车检查登录状态...'),
   };
 });
 

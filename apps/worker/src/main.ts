@@ -14,12 +14,17 @@ import {
 } from '@os/core';
 import { createFakeLlm } from '@os/core/testing';
 
-import { createBrowserManager, registerBuiltinAdapters } from '@os/collectors';
+import {
+  createBrowserManager,
+  createRlBrowserManager,
+  registerBuiltinAdapters,
+} from '@os/collectors';
 
 import { startHeartbeat } from './heartbeat';
 import { createAnalysisHandler } from './handlers/analysis';
 import { createCollectionHandler } from './handlers/collection';
 import { createMaintenanceHandler } from './handlers/maintenance';
+import { createRlMonitorHandler } from './handlers/rl-monitor';
 import { registerHandlers, type WorkerHandlers } from './handlers';
 import { SOURCE_SYNC_INTERVAL_MS, startScheduleSync } from './sync-schedules';
 import { WEBHOOK_DISPATCH_INTERVAL_MS, startWebhookDispatch } from './webhook-dispatch';
@@ -68,6 +73,15 @@ function defaultHandlers(
       dailyBudgetUsd: config.llm.dailyBudgetUsd,
     }),
     maintenance: createMaintenanceHandler({ db, log, rawRetentionDays: config.rawRetentionDays }),
+    // 10-rl-monitor.md：RL 专家平台监测。调度默认关闭（有账号开启后才注册轮询）
+    rlMonitor: createRlMonitorHandler({
+      db,
+      log,
+      browser: createRlBrowserManager({ profileDir: config.browserProfileDir }),
+      now: () => new Date(),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      snapshotPath: config.rlMonitorSnapshot,
+    }),
   };
 }
 

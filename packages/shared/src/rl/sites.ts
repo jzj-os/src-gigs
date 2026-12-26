@@ -82,3 +82,36 @@ export function toSafeRlUrl(site: RlSite, url: string): string | null {
 export function isSafeRlUrl(site: RlSite, url: string): boolean {
   return toSafeRlUrl(site, url) !== null;
 }
+
+// 10-rl-monitor.md「每轮流程」：阶段与建议检查间隔（均可按实际站点规则及用户偏好调整）。
+// 阶段 1 每 15 分钟，阶段 2 每小时，阶段 3 每日一次；默认上海时间 08:00–23:00。
+export const RL_SITE_PHASE: Readonly<Record<RlSite, 1 | 2 | 3>> = {
+  talents_ai: 1,
+  siriser: 1,
+  yanyun: 2,
+  meetchances: 2,
+  vendetech: 3,
+  corexpertdata: 2,
+  experthub: 2,
+  langhui: 3,
+};
+
+const INTERVAL_MINUTES_BY_PHASE: Readonly<Record<1 | 2 | 3, number>> = {
+  1: 15,
+  2: 60,
+  3: 24 * 60,
+};
+
+export const RL_SITE_INTERVAL_MINUTES: Readonly<Record<RlSite, number>> = {
+  talents_ai: INTERVAL_MINUTES_BY_PHASE[RL_SITE_PHASE.talents_ai],
+  siriser: INTERVAL_MINUTES_BY_PHASE[RL_SITE_PHASE.siriser],
+  yanyun: INTERVAL_MINUTES_BY_PHASE[RL_SITE_PHASE.yanyun],
+  meetchances: INTERVAL_MINUTES_BY_PHASE[RL_SITE_PHASE.meetchances],
+  vendetech: INTERVAL_MINUTES_BY_PHASE[RL_SITE_PHASE.vendetech],
+  corexpertdata: INTERVAL_MINUTES_BY_PHASE[RL_SITE_PHASE.corexpertdata],
+  experthub: INTERVAL_MINUTES_BY_PHASE[RL_SITE_PHASE.experthub],
+  langhui: INTERVAL_MINUTES_BY_PHASE[RL_SITE_PHASE.langhui],
+};
+
+export const RL_WINDOW_START_HOUR = 8;
+export const RL_WINDOW_END_HOUR = 23;

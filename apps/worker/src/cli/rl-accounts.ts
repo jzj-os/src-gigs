@@ -1,5 +1,7 @@
 import { AppError, type Db } from '@os/core';
 import { compareRlChannels, compareRlSites } from '@os/core/rl';
+
+import { RL_CHANNEL_LABEL, briefRlTime } from './rl-report';
 import {
   RL_SITES,
   RlAccountSchema,
@@ -8,6 +10,7 @@ import {
   type RlChannelName,
   type RlCheckStatus,
   type RlCoverage,
+  RL_SITE_LABELS,
   type RlSite,
 } from '@os/shared';
 
@@ -92,8 +95,14 @@ function toChannel(state: ChannelStateLike): RlAccountChannel | null {
 }
 
 /** 全部账号（含未启用），平台按交付顺序、同一平台按别名 */
-export async function listRlAccounts(db: Db): Promise<RlAccountRow[]> {
-  const rows = await db.rlAccount.findMany({ include: { channelStates: true } });
+export async function listRlAccounts(
+  db: Db,
+  filter: { readonly site?: string; readonly account?: string } = {},
+): Promise<RlAccountRow[]> {
+  const rows = await db.rlAccount.findMany({
+    where: { site: filter.site, account: filter.account },
+    include: { channelStates: true },
+  });
   const accounts = rows.flatMap((row) => {
     const site = RlSiteSchema.safeParse(row.site);
     if (!site.success) return [];
@@ -115,4 +124,22 @@ export async function listRlAccounts(db: Db): Promise<RlAccountRow[]> {
   return accounts.sort(
     (a, b) => compareRlSites(a.site, b.site) || a.account.localeCompare(b.account),
   );
+}
+
+/** 一个账号在 CLI 里的一行（平台 / 别名 / 开关 / 暂停）及其各栏目状态行 */
+export function describeAccount(row: RlAccountRow): string[] {
+  const flags = [
+    row.enabled ? '已启用' : '未启用',
+    row.scheduleEnabled ? '调度开' : '调度关',
+    ...(row.pausedReason === null ? [] : [`已暂停：${row.pausedReason}`]),
+  ].join('  ');
+  return [
+    `${RL_SITE_LABELS[row.site]}（${row.site}）/${row.account}  ${flags}`,
+    ...row.channels.map(
+      (channel) =>
+        `  ${RL_CHANNEL_LABEL[channel.channel]}  ${channel.status}/${channel.coverage}` +
+        `  检查 ${briefRlTime(channel.lastAttemptAt)}` +
+        `  成功 ${channel.lastSuccessAt === null ? '从未' : briefRlTime(channel.lastSuccessAt)}`,
+    ),
+  ];
 }

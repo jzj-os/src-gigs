@@ -1,14 +1,16 @@
 import type { Command } from 'commander';
 
-import { AppError, type Db } from '@os/core';
+import { AppError, createLogger, type Db } from '@os/core';
+import type { RlBrowserManager, RlSiteAdapter } from '@os/collectors';
 import { QueryRlInputSchema, RL_SITE_LABELS } from '@os/shared';
 
-import { addRlAccount, listRlAccounts, type RlAccountRow } from './rl-accounts';
+import { addRlAccount, describeAccount, listRlAccounts } from './rl-accounts';
 import { exportRlSnapshot } from './rl-export';
-import { RL_CHANNEL_LABEL, briefRlTime, readRlReport } from './rl-report';
+import { readRlReport } from './rl-report';
+import { runRlCheckNow, runRlLogin, setRlSchedule } from './rl-ops';
 
-// 10-rl-monitor.md：`pnpm cli rl:*` 命令装配（账号绑定、导出快照、阅读报告）。
-// 逻辑在 rl-accounts / rl-export / rl-report；这里只做参数解析与输出。
+// 10-rl-monitor.md：`pnpm cli rl:*` 命令装配（账号绑定、导出快照、阅读报告、检查、调度、登录）。
+// 逻辑在 rl-accounts / rl-export / rl-report / rl-ops；这里只做参数解析与输出。
 // 依赖按需创建：不执行 rl 命令时不需要数据库配置。
 
 export interface RlCliDeps {
@@ -18,12 +20,19 @@ export interface RlCliDeps {
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
   readonly setExitCode: (code: number) => void;
+  /** rl:check 与 rl:login 需要；未提供时这两个命令给出明确提示 */
+  readonly createBrowser?: () => RlBrowserManager;
+  readonly getAdapter?: (site: string) => RlSiteAdapter | null;
+  /** 等用户确认已登录（CLI 传入 readline；测试传 no-op） */
+  readonly waitForConfirm?: () => Promise<void>;
 }
 
 type Action = (deps: RlCliDeps, args: readonly string[]) => Promise<void>;
 
 const EXIT_FAILURE = 1;
 const DEFAULT_ACCOUNT = 'main';
+// 只用于 handler 的结构化日志；面向用户的输出一律走 deps.out
+const QUIET_LOGGER = createLogger('cli', { level: 'silent' });
 
 interface IssueLike {
   readonly path: readonly PropertyKey[];
@@ -34,27 +43,20 @@ function describeIssues(issues: readonly IssueLike[]): string {
   return [...new Set(paths)].join(', ');
 }
 
-function describeAccount(row: RlAccountRow): string[] {
-  const flags = [
-    row.enabled ? '已启用' : '未启用',
-    row.scheduleEnabled ? '调度开' : '调度关',
-    ...(row.pausedReason === null ? [] : [`已暂停：${row.pausedReason}`]),
-  ].join('  ');
-  return [
-    `${RL_SITE_LABELS[row.site]}（${row.site}）/${row.account}  ${flags}`,
-    ...row.channels.map(
-      (channel) =>
-        `  ${RL_CHANNEL_LABEL[channel.channel]}  ${channel.status}/${channel.coverage}` +
-        `  检查 ${briefRlTime(channel.lastAttemptAt)}` +
-        `  成功 ${channel.lastSuccessAt === null ? '从未' : briefRlTime(channel.lastSuccessAt)}`,
-    ),
-  ];
+interface BrowserDeps {
+  readonly browser: RlBrowserManager;
+  readonly getAdapter: (site: string) => RlSiteAdapter | null;
 }
 
-async function accountAction(
-  deps: RlCliDeps,
-  [action, site, account]: readonly string[],
-): Promise<void> {
+// 浏览器相关的命令必须有浏览器与适配器来源：缺了就明确提示，不静默退化
+function browserDeps(deps: RlCliDeps): BrowserDeps {
+  if (deps.createBrowser === undefined || deps.getAdapter === undefined) {
+    throw new AppError('VALIDATION_ERROR', '该命令需要浏览器：请在 src-gigs 仓库目录下通过 pnpm cli 执行');
+  }
+  return { browser: deps.createBrowser(), getAdapter: deps.getAdapter };
+}
+
+async function accountAction(deps: RlCliDeps, [action, site, account]: readonly string[]): Promise<void> {
   if (action === 'list') {
     const rows = await listRlAccounts(deps.db);
     if (rows.length === 0) {
@@ -99,20 +101,55 @@ async function reportAction(deps: RlCliDeps, [view, site]: readonly string[]): P
   for (const line of report.split('\n')) deps.out(line);
 }
 
+// 手动检查：前台跑一轮并打印各账号栏目的状态（不受检查时段与间隔限制）
+async function checkAction(deps: RlCliDeps, [site, account]: readonly string[]): Promise<void> {
+  const { browser, getAdapter } = browserDeps(deps);
+  const lines = await runRlCheckNow(
+    { ...deps, log: QUIET_LOGGER, browser, getAdapter },
+    { site, account },
+  );
+  if (lines.length === 0) {
+    deps.out('没有匹配的已绑定账号。新增：pnpm cli rl:account add <site> [account]');
+    return;
+  }
+  for (const line of lines) deps.out(line);
+  deps.out('提示：标注「待现场核对」的站点尚未真正采集，见 pnpm cli rl:login <site>');
+}
+
+async function scheduleAction(deps: RlCliDeps, [site, flag]: readonly string[]): Promise<void> {
+  if (flag !== 'on' && flag !== 'off') {
+    throw new AppError('VALIDATION_ERROR', '用法：pnpm cli rl:schedule <site> <on|off>');
+  }
+  deps.out(await setRlSchedule(deps.db, site ?? '', flag === 'on'));
+}
+
+// 本人登录：headed 打开该账号专属的浏览器窗口，完成登录后回终端确认
+async function loginAction(deps: RlCliDeps, [site, account]: readonly string[]): Promise<void> {
+  if (site === undefined) {
+    throw new AppError('VALIDATION_ERROR', '用法：pnpm cli rl:login <site> [account]');
+  }
+  const { browser, getAdapter } = browserDeps(deps);
+  const result = await runRlLogin(
+    { ...deps, log: QUIET_LOGGER, browser, getAdapter },
+    site,
+    account ?? DEFAULT_ACCOUNT,
+  );
+  for (const line of result.lines) deps.out(line);
+  if (result.outcome === 'logged_out') deps.setExitCode(EXIT_FAILURE);
+}
+
 export function registerRlCommands(program: Command, createDeps: () => RlCliDeps): void {
   // 可预期的输入问题（AppError）只报一句话并以失败码退出，不打印堆栈
-  const guarded =
-    (action: Action) =>
-    async (...args: string[]): Promise<void> => {
-      const deps = createDeps();
-      try {
-        await action(deps, args);
-      } catch (error) {
-        if (!(error instanceof AppError)) throw error;
-        deps.err(error.message);
-        deps.setExitCode(EXIT_FAILURE);
-      }
-    };
+  const guarded = (action: Action) => async (...args: string[]): Promise<void> => {
+    const deps = createDeps();
+    try {
+      await action(deps, args);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      deps.err(error.message);
+      deps.setExitCode(EXIT_FAILURE);
+    }
+  };
 
   program
     .command('rl:account <action> [site] [account]')
@@ -128,4 +165,19 @@ export function registerRlCommands(program: Command, createDeps: () => RlCliDeps
     .command('rl:report [view] [site]')
     .description('读取 RL 监测快照并打印报告（view: overview|projects|notices|changes|health）')
     .action(guarded(reportAction));
+
+  program
+    .command('rl:check [site] [account]')
+    .description('立即检查一轮并打印各账号栏目的状态（可只查某个站点或账号）')
+    .action(guarded(checkAction));
+
+  program
+    .command('rl:schedule <site> <on|off>')
+    .description('按站点开启或关闭定时检查（默认关闭）')
+    .action(guarded(scheduleAction));
+
+  program
+    .command('rl:login <site> [account]')
+    .description('headed 打开该账号的专属浏览器窗口；完成登录后回终端按回车')
+    .action(guarded(loginAction));
 }

@@ -6,6 +6,10 @@ import {
   RL_SITE_BROWSERS,
   RL_SITE_DOMAINS,
   RL_SITE_LABELS,
+  RL_SITE_INTERVAL_MINUTES,
+  RL_SITE_PHASE,
+  RL_WINDOW_END_HOUR,
+  RL_WINDOW_START_HOUR,
   RL_SITES,
   type RlSite,
 } from './sites';
@@ -96,5 +100,33 @@ describe('toSafeRlUrl（站内链接的规范化输出）', () => {
     ['不是链接不输出', 'siriser', '不是链接', null],
   ])('%s', (_label, site, url, expected) => {
     expect(toSafeRlUrl(site, url)).toBe(expected);
+  });
+});
+
+// 10-rl-monitor.md「每轮流程」：建议第一阶段每 15 分钟、第二阶段每小时、第三阶段每日一次，
+// 默认上海时间 08:00–23:00。阶段取自设计表「平台清单与交付顺序」。
+describe('RL 站点阶段与检查间隔', () => {
+  it('阶段与设计表一致', () => {
+    expect(RL_SITES.map((site) => [site, RL_SITE_PHASE[site]])).toEqual([
+      ['talents_ai', 1],
+      ['siriser', 1],
+      ['yanyun', 2],
+      ['meetchances', 2],
+      ['vendetech', 3],
+      ['corexpertdata', 2],
+      ['experthub', 2],
+      ['langhui', 3],
+    ]);
+  });
+
+  it('检查间隔：阶段 1 每 15 分钟，阶段 2 每小时，阶段 3 每日', () => {
+    for (const site of RL_SITES) {
+      const expected = RL_SITE_PHASE[site] === 1 ? 15 : RL_SITE_PHASE[site] === 2 ? 60 : 1440;
+      expect(RL_SITE_INTERVAL_MINUTES[site]).toBe(expected);
+    }
+  });
+
+  it('默认检查时段是上海时间 08:00–23:00', () => {
+    expect([RL_WINDOW_START_HOUR, RL_WINDOW_END_HOUR]).toEqual([8, 23]);
   });
 });
