@@ -47,6 +47,7 @@ describe('RL 采集流程（集成：模拟站点 + 真实浏览器）', () => {
       failHallPage: null,
       repeatHall: false,
       detailHits: 0,
+      lazyProjectsMs: null,
     });
   });
 
@@ -76,6 +77,7 @@ describe('RL 采集流程（集成：模拟站点 + 真实浏览器）', () => {
           boundIdentity,
           sleep: async () => undefined,
           retryDelayMs: 0,
+          settleMaxMs: 1200,
         }),
     );
   }
@@ -94,6 +96,37 @@ describe('RL 采集流程（集成：模拟站点 + 真实浏览器）', () => {
     const result = await check();
 
     expect(statuses(result)).toEqual(['notices:login_required', 'projects:login_required']);
+  });
+
+  it('公开读取的站点（如朗慧）：没有账号身份也照常读取两个栏目', async () => {
+    const publicAdapter = { ...site.adapter, identity: null, publicReads: true };
+    const manager = createRlBrowserManager({ profileDir, launch: bundledLauncher, clock: { sleep: async () => undefined } });
+
+    const result = await manager.withAccount(publicAdapter, 'main', { browser: 'chrome', headed: false }, (ctx) =>
+      runRlCheck(ctx, {
+        adapter: publicAdapter,
+        account: 'main',
+        runId: 'run-public',
+        now: () => new Date(AT),
+        boundIdentity: null,
+        sleep: async () => undefined,
+        retryDelayMs: 0,
+        settleMaxMs: 1200,
+      }),
+    );
+
+    expect(result.identity).toBe('anonymous');
+    expect(statuses(result)).toEqual(['notices:ok', 'projects:ok']);
+  });
+
+  it('项目列表在页面加载后才由前端渲染（真实浏览器的延迟渲染）：等到列表出现，每页只导航一次', async () => {
+    site.state.lazyProjectsMs = 800;
+
+    const result = await check();
+
+    expect(statuses(result)).toEqual(['notices:ok', 'projects:ok']);
+    expect(result.channels[1]).toMatchObject({ pages: 2 });
+    expect(result.channels[1]?.items).toHaveLength(4);
   });
 
   it('出现验证页：立即停该账号，两个栏目都是 blocked', async () => {
@@ -157,7 +190,8 @@ describe('RL 采集流程（集成：模拟站点 + 真实浏览器）', () => {
     expect(projects).toMatchObject({ status: 'partial', coverage: 'partial', items: [] });
   });
 
-  it('明确空态：提交空集；空白骨架屏：报告未知', async () => {
+  // 骨架屏会先各等一次渲染上限（通知、项目各 1.2 秒）再报告未知，所以这个用例本身较慢
+  it('明确空态：提交空集；空白骨架屏：报告未知', { timeout: 20_000 }, async () => {
     Object.assign(site.state, { hallPages: 0, notices: 'empty' });
     const empty = await check();
 

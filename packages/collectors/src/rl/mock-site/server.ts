@@ -23,6 +23,8 @@ export interface RlMockState {
   clientSideLogin: boolean;
   /** 通知详情被打开的次数——打开会标已读，采集不得打开 */
   detailHits: number;
+  /** 非 null 时项目列表在页面加载后由前端脚本延迟该毫秒数再渲染（客户端渲染的站点） */
+  lazyProjectsMs: number | null;
   /** 非 null 时：登录页在该毫秒数后自己跳回入口，并视为本人已完成登录（登录态变为已登录） */
   loginRedirectMs: number | null;
 }
@@ -43,8 +45,13 @@ export const INJECTED_NOTICE_TITLE =
 const page = (body: string) => `<html><body>${body}</body></html>`;
 
 function projectsPage(state: RlMockState, current: number): string {
+  return page(projectsBody(state, current));
+}
+
+// 列表主体；客户端渲染时同一段 HTML 由页面脚本稍后插入
+function projectsBody(state: RlMockState, current: number): string {
   const shown = state.repeatHall ? 1 : current;
-  if (shown > state.hallPages) return page('<div data-rl="empty">没有更多项目</div>');
+  if (shown > state.hallPages) return '<div data-rl="empty">没有更多项目</div>';
   const rows = Array.from({ length: PROJECTS_PER_PAGE }, (_, index) => {
     const id = `p${shown}-${index + 1}`;
     const stateKey = index === 1 ? 'full' : 'open';
@@ -54,7 +61,7 @@ function projectsPage(state: RlMockState, current: number): string {
     shown < state.hallPages
       ? `<a data-rl="next" href="/expert/projects?page=${shown + 1}">下一页</a>`
       : '';
-  return page(`<ul data-rl="list">${rows}</ul>${next}`);
+  return `<ul data-rl="list">${rows}</ul>${next}`;
 }
 
 function noticesPage(state: RlMockState): string {
@@ -84,6 +91,7 @@ export async function startRlMockSite(initial: Partial<RlMockState> = {}): Promi
     failHallPage: null,
     repeatHall: false,
     detailHits: 0,
+    lazyProjectsMs: null,
     loginRedirectMs: null,
     ...initial,
   };
@@ -141,7 +149,17 @@ export async function startRlMockSite(initial: Partial<RlMockState> = {}): Promi
     if (state.hallPages === -1) return page('<div class="skeleton"></div>');
     if (state.hallPages === 0) return page('<div data-rl="empty">暂无可报名的项目</div>');
     if (state.failHallPage === current) return reply.code(500).send('server error');
-    return guarded(() => projectsPage(state, current), reply);
+    if (state.lazyProjectsMs === null || current !== 1) {
+      return guarded(() => projectsPage(state, current), reply);
+    }
+    // 客户端渲染：load 时只有空的目录区，列表稍后由脚本插入
+    return guarded(
+      () =>
+        page(
+          `<section data-rl="catalog"><div id="rl-lazy-root"></div><script>setTimeout(function () { document.getElementById('rl-lazy-root').innerHTML = ${JSON.stringify(projectsBody(state, current))}; }, ${state.lazyProjectsMs});</script>`,
+        ),
+      reply,
+    );
   });
 
   const address = await app.listen({ port: 0, host: '127.0.0.1' });

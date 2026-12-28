@@ -1,5 +1,5 @@
 import { AppError } from '@os/core';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SafeContext } from '../browser/safe-context';
 import { readRlList } from './read-channel';
@@ -36,10 +36,29 @@ function fakeContext(sequence: readonly (ReturnType<typeof page> | Error)[]) {
     if (next instanceof Error) throw next;
     return next;
   });
-  return { fetchHtml } as unknown as SafeContext;
+  const lastPage = () => {
+    const last = sequence[fetchHtml.mock.calls.length - 1];
+    return last instanceof Error ? { url: HALL, html: '' } : last;
+  };
+  // 假时钟：等待上限靠 Date.now 推进来判断，这里跟着 waitForTimeout 往前拨
+  const waitForTimeout = vi.fn(async (ms: number) => {
+    vi.advanceTimersByTime(ms);
+  });
+  return {
+    fetchHtml,
+    readContent: vi.fn(async () => lastPage()),
+    waitForTimeout,
+  } as unknown as SafeContext;
 }
 
 describe('readRlList（栏目列表读取）', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it('只有一页：ok 且完整覆盖，条目原样返回', async () => {
     const result = await readRlList(
       fakeContext([page(HALL, 'p1')]),
@@ -148,6 +167,53 @@ describe('readRlList（栏目列表读取）', () => {
     );
 
     expect(result).toMatchObject({ status: 'login_required', items: [] });
+  });
+
+  it('列表在页面加载后才由前端渲染：不重新导航，等页面内容再读几次直到列表出现', async () => {
+    const catalog = (cards: string) => `<section data-rl="catalog"><ul data-rl="list">${cards}</ul></section>`;
+    const render = () => catalog('<li data-rl="row" data-id="A"><span data-rl="title">项目 A</span></li>');
+    const itemA: RlItemDraft = { id: 'A', title: '项目 A', url: null, state: 'open', rawState: '可报名', deadline: null };
+    const parse: RlListParser = (html) =>
+      html.includes('data-rl="row"') ? { kind: 'items', items: [itemA], nextPage: null } : { kind: 'unknown', detail: '还没有列表行' };
+    const fetchHtml = vi.fn(async () => ({ url: HALL, html: catalog('') }));
+    // 第 1、2 次读内容时还没渲染，第 3 次才有
+    const readContent = vi
+      .fn()
+      .mockResolvedValueOnce({ url: HALL, html: catalog('') })
+      .mockResolvedValueOnce({ url: HALL, html: catalog('') })
+      .mockResolvedValue({ url: HALL, html: render() });
+    const waitForTimeout = vi.fn(async () => undefined);
+    const ctx = { fetchHtml, readContent, waitForTimeout } as unknown as SafeContext;
+
+    const result = await readRlList(ctx, HALL, parse);
+
+    expect(result).toMatchObject({ status: 'ok', coverage: 'complete', pages: 1 });
+    expect(result.items.map((row) => row.id)).toEqual(['A']);
+    expect(fetchHtml).toHaveBeenCalledTimes(1);
+    expect(readContent).toHaveBeenCalledTimes(3);
+  });
+
+  it('等到上限列表仍未出现：按最后一次的未知结果报告，只导航一次', async () => {
+    const catalog = '<section data-rl="catalog"><ul data-rl="list"></ul></section>';
+    const parse: RlListParser = () => ({ kind: 'unknown', detail: '还没有列表行' });
+    const fetchHtml = vi.fn(async () => ({ url: HALL, html: catalog }));
+    const readContent = vi.fn(async () => ({ url: HALL, html: catalog }));
+    const waits: number[] = [];
+    const ctx = {
+      fetchHtml,
+      readContent,
+      waitForTimeout: vi.fn(async (ms: number) => {
+        waits.push(ms);
+        vi.advanceTimersByTime(ms);
+      }),
+    } as unknown as SafeContext;
+
+    const result = await readRlList(ctx, HALL, parse);
+
+    expect(result).toMatchObject({ status: 'layout_changed', coverage: 'none', pages: 1, items: [] });
+    expect(result.detail).toBe('还没有列表行');
+    expect(fetchHtml).toHaveBeenCalledTimes(1);
+    expect(readContent.mock.calls.length).toBeGreaterThan(1);
   });
 
   it('无法归类的异常原样抛出，交给上层记为该轮失败', async () => {

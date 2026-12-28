@@ -59,10 +59,13 @@ export interface RlCheckDeps {
   readonly boundIdentity: string | null;
   readonly sleep: (ms: number) => Promise<void>;
   readonly retryDelayMs?: number;
+  /** 解析为未知时等待列表渲染的上限（毫秒）；默认 10 秒，测试可调短 */
+  readonly settleMaxMs?: number;
 }
 
 export interface RlAccountCheck {
-  readonly identity: IdentityVerdict;
+  /** anonymous：公开读取的站点，未做账号身份核对 */
+  readonly identity: IdentityVerdict | 'anonymous';
   /** 顺序固定：先通知后项目 */
   readonly channels: readonly RlBatch[];
 }
@@ -88,12 +91,15 @@ export async function runRlCheck(ctx: SafeContext, deps: RlCheckDeps): Promise<R
         channels: failedChannels(deps, checkedAt, 'login_required', CLIENT_LOGIN_REDIRECT_DETAIL),
       };
     }
-    const identity = await verifyAccount(ctx, deps);
-    if (identity.verdict !== 'match') {
-      return {
-        identity: identity.verdict,
-        channels: failedChannels(deps, checkedAt, 'identity_unknown', identity.detail),
-      };
+    // 公开读取的站点没有账号可核对；其余站点先比对页面身份摘要
+    if (deps.adapter.publicReads !== true) {
+      const identity = await verifyAccount(ctx, deps);
+      if (identity.verdict !== 'match') {
+        return {
+          identity: identity.verdict,
+          channels: failedChannels(deps, checkedAt, 'identity_unknown', identity.detail),
+        };
+      }
     }
   } catch (error) {
     return { identity: 'unknown', channels: failedByError(error, deps, checkedAt) };
@@ -102,7 +108,7 @@ export async function runRlCheck(ctx: SafeContext, deps: RlCheckDeps): Promise<R
   for (const channel of CHANNEL_ORDER) {
     channels.push(await readChannelBatch(ctx, deps, channel, checkedAt));
   }
-  return { identity: 'match', channels };
+  return { identity: deps.adapter.publicReads === true ? 'anonymous' : 'match', channels };
 }
 
 async function verifyAccount(
@@ -172,10 +178,11 @@ async function readWithRetry(
   spec: RlListSpec,
   deps: RlCheckDeps,
 ): Promise<RlChannelRead> {
-  const first = await readRlList(ctx, spec.url, spec.parse);
+  const readOptions = { settleMaxMs: deps.settleMaxMs };
+  const first = await readRlList(ctx, spec.url, spec.parse, readOptions);
   if (first.status !== 'network_error') return first;
   await deps.sleep(deps.retryDelayMs ?? RL_RETRY_DELAY_MS);
-  return readRlList(ctx, spec.url, spec.parse);
+  return readRlList(ctx, spec.url, spec.parse, readOptions);
 }
 
 // 外部输入（HTML 解析结果）先过 Zod；不合约的条目整批拒收，不做局部修补

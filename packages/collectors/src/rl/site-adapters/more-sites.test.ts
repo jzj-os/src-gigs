@@ -68,10 +68,22 @@ describe('其余六站的适配器（未登录一侧的实证）', () => {
     expect(getRlSiteAdapter('vendetech')?.allowedHosts).toContain('app-prod.vendetech.com');
   });
 
-  it.each(Object.keys(SITE_CASES))('%s：登录后的项目 / 通知 / 账号识别点保持待验（null）', (site) => {
-    const adapter = getRlSiteAdapter(site);
+  it.each(Object.keys(SITE_CASES).filter((site) => site !== 'langhui'))(
+    '%s：登录后的项目 / 通知 / 账号识别点保持待验（null）',
+    (site) => {
+      const adapter = getRlSiteAdapter(site);
 
-    expect(adapter?.projects).toBeNull();
+      expect(adapter?.projects).toBeNull();
+      expect(adapter?.notices).toBeNull();
+      expect(adapter?.identity).toBeNull();
+    },
+  );
+
+  it('朗慧：项目列表公开可读，标记为公开读取；通知与账号识别点仍待验', () => {
+    const adapter = getRlSiteAdapter('langhui');
+
+    expect(adapter?.publicReads).toBe(true);
+    expect(adapter?.projects?.url).toBe('https://w.langhuiai.com/');
     expect(adapter?.notices).toBeNull();
     expect(adapter?.identity).toBeNull();
   });

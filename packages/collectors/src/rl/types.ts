@@ -69,4 +69,9 @@ export interface RlSiteAdapter {
   } | null;
   readonly projects: RlListSpec | null;
   readonly notices: RlListSpec | null;
+  /**
+   * 列表不依赖登录态即可读取（公开数据）时为 true：跳过账号身份核对，以匿名方式读取。
+   * 此时 identity 仍为 null（没有账号可核对）。
+   */
+  readonly publicReads?: boolean;
 }

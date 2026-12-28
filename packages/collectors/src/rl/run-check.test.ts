@@ -130,6 +130,20 @@ describe('runRlCheck（单账号一轮检查）', () => {
     expect(statuses(result.channels)).toEqual(['notices:login_required', 'projects:login_required']);
   });
 
+  it('公开读取的站点（项目列表不依赖登录）：不核对账号身份，直接读列表', async () => {
+    const ctx = fakeContext([
+      { url: ENTRY, html: IDENTIFIED },
+      { url: NOTICES, html: 'notices-empty' },
+      { url: HALL, html: 'hall-1' },
+    ]);
+
+    const result = await runRlCheck(ctx, deps({ adapter: adapter({ publicReads: true }), boundIdentity: null }));
+
+    expect(result.identity).toBe('anonymous');
+    expect(statuses(result.channels)).toEqual(['notices:ok', 'projects:ok']);
+    expect(ctx.fetchHtml).toHaveBeenCalledTimes(3);
+  });
+
   it('入口出现挑战页：立即停该账号，两个栏目都是 blocked', async () => {
     const ctx = fakeContext([appError('CHALLENGE_DETECTED')]);
 

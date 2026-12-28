@@ -54,6 +54,11 @@ export interface SafeContext {
     html: string;
   }>;
   /**
+   * 读取当前页面的地址与内容，不导航、不刷新、不计入限速。
+   * 用于等页面上的前端脚本把内容渲染出来之后再读。
+   */
+  readContent(): Promise<{ url: string; html: string }>;
+  /**
    * 等页面不再是登录页：地址离开 urlPattern，且（给出 htmlPattern 时）页面内容不再命中。
    * 用于本人完成登录后页面自行跳转或切换。只读取地址与内容，不导航、不刷新——
    * 本人正在这个页面上操作。返回 'left' 或 'timeout'。
@@ -204,6 +209,9 @@ export function createSafeContext(
           lastChangeAt = Date.now();
         }
       }
+      return { url: page.url(), html: await page.content() };
+    },
+    async readContent() {
       return { url: page.url(), html: await page.content() };
     },
     async waitForLoginToClear(login, options = {}) {
