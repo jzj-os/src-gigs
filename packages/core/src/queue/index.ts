@@ -13,11 +13,8 @@ export async function createBoss(connectionString: string): Promise<Boss> {
   const boss = new PgBoss({ connectionString, schema: PG_BOSS_SCHEMA });
   const started = await boss.start();
   // pg-boss 12 需要显式创建队列（重试/超时是队列属性）；幂等
-  for (const def of [
-    QUEUE_DEFINITIONS.collection,
-    QUEUE_DEFINITIONS.analysis,
-    QUEUE_DEFINITIONS.maintenance,
-  ]) {
+  // 遍历全部队列定义：新增队列（如 rlMonitor）无需再改这里
+  for (const def of Object.values(QUEUE_DEFINITIONS)) {
     await started.createQueue(def.name, { ...def.queueOptions });
   }
   return started;

@@ -42,3 +42,35 @@ export function registerBuiltinAdapters(): void {
   registerAdapter(createZbjJianzhiAdapter());
   registerAdapter(createBossZhipinAdapter());
 }
+
+// 10-rl-monitor.md：RL 专家平台监测（站点适配器、列表读取、单账号检查、浏览器入口、模拟站点）
+export { getRlSiteAdapter } from './rl/adapters';
+export { isLoginPage, NO_LOGIN_URL_EVIDENCE } from './rl/login-evidence';
+export { readRlList, type RlChannelRead } from './rl/read-channel';
+export {
+  RL_RETRY_DELAY_MS,
+  runRlCheck,
+  type RlAccountCheck,
+  type RlCheckDeps,
+} from './rl/run-check';
+export type {
+  RlItemDraft,
+  RlListParser,
+  RlListSpec,
+  RlPageParse,
+  RlProjectDraft,
+  RlNoticeDraft,
+  RlSiteAdapter,
+} from './rl/types';
+export {
+  BROWSER_UNAVAILABLE,
+  RL_ACCOUNT_INVALID,
+  createRlBrowserManager,
+  launchBundledChromium,
+  type RlBrowserManager,
+  type RlBrowserManagerOptions,
+  type RlLauncher,
+  type RlWithContextOptions,
+} from './browser/rl-browser';
+export type { SafeContextAdapter } from './browser/safe-context';
+export { startRlMockSite, type RlMockSite, type RlMockState } from './rl/mock-site/server';

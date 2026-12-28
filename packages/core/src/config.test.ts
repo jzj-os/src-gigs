@@ -144,4 +144,50 @@ describe('loadConfig', () => {
     expect(config.llm.costInputPerMTok).toBe(1.5);
     expect(config.rawRetentionDays).toBe(30);
   });
+
+  // 10-rl-monitor.md「部署与跨机边界」：worker 把快照写到 RL_MONITOR_SNAPSHOT（默认平台路径）。
+  describe('RL_MONITOR_SNAPSHOT', () => {
+    const HOST = { platform: 'darwin', homedir: '/users/me' } as const;
+
+    it('未设置时取平台默认路径', () => {
+      expect(loadConfig(validEnv(), HOST).rlMonitorSnapshot).toBe(
+        '/users/me/Library/Application Support/RLMonitor/latest.json',
+      );
+    });
+
+    it('显式设置时使用给定路径（跨机部署指向同步来的副本）', () => {
+      const config = loadConfig(
+        validEnv({ RL_MONITOR_SNAPSHOT: '/home/me/.local/share/rl-monitor/latest.json' }),
+        HOST,
+      );
+
+      expect(config.rlMonitorSnapshot).toBe('/home/me/.local/share/rl-monitor/latest.json');
+    });
+
+    it('相对路径被拒绝，错误信息只含变量名', () => {
+      try {
+        loadConfig(validEnv({ RL_MONITOR_SNAPSHOT: 'secret-place/latest.json' }), HOST);
+        expect.unreachable('应当抛错');
+      } catch (error) {
+        const message = (error as AppError).message;
+        expect(message).toContain('RL_MONITOR_SNAPSHOT');
+        expect(message).not.toContain('secret-place');
+      }
+    });
+  });
+});
+
+describe('RL_MONITOR_NOTIFY（未登录时的本机提醒开关）', () => {
+  const HOST = { platform: 'darwin', homedir: '/users/me' } as const;
+
+  it('默认开启：退回登录页时弹本机通知', () => {
+    expect(loadConfig(validEnv(), HOST).rlMonitorNotify).toBe(true);
+  });
+
+  it.each([
+    ['false', false],
+    ['true', true],
+  ])('显式设置 %s → %s', (value, expected) => {
+    expect(loadConfig(validEnv({ RL_MONITOR_NOTIFY: value }), HOST).rlMonitorNotify).toBe(expected);
+  });
 });

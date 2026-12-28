@@ -1,5 +1,9 @@
+import os from 'node:os';
+import path from 'node:path';
+
 import { z } from 'zod';
 
+import { defaultRlSnapshotPath, type RlSnapshotPathEnv } from './domain/rl/paths';
 import { AppError } from './errors';
 
 // 01-architecture.md §4：环境变量解析。启动时校验失败直接退出；
@@ -30,6 +34,10 @@ export interface AppConfig {
     readonly events: readonly string[];
   };
   readonly browserProfileDir: string;
+  /** RL 监测快照文件（绝对路径），采集器写入、只读 MCP 读取 */
+  readonly rlMonitorSnapshot: string;
+  /** RL 账号退回登录页时是否弹本机系统通知（默认开启） */
+  readonly rlMonitorNotify: boolean;
   readonly rawRetentionDays: number;
   readonly logLevel: string;
 }
@@ -79,6 +87,14 @@ const envSchema = z.object({
   WEBHOOK_SECRET: optStr,
   WEBHOOK_EVENTS: optStr,
   BROWSER_PROFILE_DIR: reqStr.default('./data/browser-profiles'),
+  RL_MONITOR_SNAPSHOT: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .refine((v) => path.isAbsolute(v))
+      .optional(),
+  ),
+  RL_MONITOR_NOTIFY: bool.optional(),
   RAW_RETENTION_DAYS: num(z.coerce.number().int().min(1).default(90)),
   LOG_LEVEL: z.preprocess(
     emptyToUndefined,
@@ -90,7 +106,18 @@ function formatIssues(error: z.ZodError): string {
   return error.issues.map((issue) => issue.path.join('.')).join(', ');
 }
 
-export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
+function currentHost(): RlSnapshotPathEnv {
+  return {
+    platform: process.platform,
+    homedir: os.homedir(),
+    xdgDataHome: process.env.XDG_DATA_HOME,
+  };
+}
+
+export function loadConfig(
+  env: Record<string, string | undefined> = process.env,
+  host: RlSnapshotPathEnv = currentHost(),
+): AppConfig {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
     throw new AppError('CONFIG_INVALID', `环境变量校验失败：${formatIssues(parsed.error)}`, {
@@ -138,6 +165,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         : [...DEFAULT_WEBHOOK_EVENTS],
     },
     browserProfileDir: v.BROWSER_PROFILE_DIR,
+    rlMonitorSnapshot: v.RL_MONITOR_SNAPSHOT ?? defaultRlSnapshotPath(host),
+    rlMonitorNotify: v.RL_MONITOR_NOTIFY ?? true,
     rawRetentionDays: v.RAW_RETENTION_DAYS,
     logLevel: v.LOG_LEVEL,
   };

@@ -53,7 +53,7 @@ pnpm dev
 | `pnpm db:migrate` / `pnpm db:migrate:test` | 迁移 dev / 测试库 |
 | `pnpm db:seed` | 写入种子数据（可重复执行） |
 | `pnpm db:up` | 启动 docker-compose 里的 Postgres |
-| `pnpm cli …` | 采集 CLI（见下文） |
+| `pnpm cli …` | 采集 CLI 与 RL 监测 CLI（见下文） |
 | `pnpm try "<需求文本>"` | 手动跑一次真实 LLM 分析（需配置 LLM 环境变量，不进 CI） |
 
 ## 来源登录（浏览器采集的前置步骤）
@@ -65,6 +65,35 @@ pnpm cli source:login programmer_inn   # 或 zbj（猪八戒网）
 pnpm cli source:capture <code> <url>   # 保存脱敏页面 Fixture 到 fixtures/
 pnpm cli source:collect <code>         # 前台执行一次真实采集并打印统计
 ```
+
+## RL 专家平台监测（战机哨数据源）
+
+`docs/design/10-rl-monitor.md`：RL 专家平台的只读监测——采集、变化判定、快照导出，以及给事业助理用的只读 MCP。状态（2026-12-27）：**T-22 契约与 MCP、T-23 持久化与导出、T-24 采集框架与两站适配器、T-25 调度均已实现并测试**；两站的**项目大厅 / 通知 / 账号识别点仍待负责人登录后现场核对**（见下文「待登录核对」）。
+
+```bash
+pnpm cli rl:account add talents_ai [main]   # 绑定平台账号：默认启用、调度关闭
+pnpm cli rl:account list                    # 各账号与两个栏目的检查状态
+pnpm cli rl:check [site] [account]          # 立即检查一轮（可只查某个站点或账号）
+pnpm cli rl:login <site> [account] [--wait]  # 打开该账号的专属浏览器窗口；本人登录后按回车，或加 --wait 等页面自动离开登录页
+pnpm cli rl:schedule <site> <on|off>        # 按站点开启 / 关闭定时检查（默认关闭）
+pnpm cli rl:export                          # 从数据库导出脱敏快照（原子替换）
+pnpm cli rl:report [view] [site]            # 读取快照打印报告：overview|projects|notices|changes|health
+```
+
+**登录失效提醒**：账号退回登录页时，除了记一条待登录提醒（问 Career、跑 `pnpm cli rl:account list` 都能看到），还会弹一条 macOS 系统通知「平台 · 浏览器 · 账号别名 · 去登录」，同一次登录失效只弹一次。不想要通知就设 `RL_MONITOR_NOTIFY=false`。
+
+**现状**：TalentsAI、晓天睿士、朗慧的项目栏目已能真实采集（TalentsAI 项目大厅、晓天睿士项目中心、朗慧公开列表）；其余五站只核实了未登录一侧。两站的通知栏目待验：消息入口是点击才打开的面板，需要你同意采集器点一下「只打开面板」的按钮后才能实现。
+
+检查规则：每个「站点 × 账号」一个专属浏览器配置（`BROWSER_PROFILE_DIR/rl/<site>/<account>`），平台要求 Edge 的站点只用 Edge、不可用时明确报错；未登录 / 被拦截 / 身份无法确认时都不采集、不清空已有结果；验证码与风控后该账号退避一小时。调度默认关闭，时段为上海时间 08:00–23:00，间隔按站点阶段（15 分钟 / 每小时 / 每日）。
+
+只读 MCP 只提供一个工具 `query_rl`，读取快照文件，不打开网页、不执行 SQL：
+
+```bash
+pnpm --filter @os/mcp start                 # stdio；读 RL_MONITOR_SNAPSHOT（默认平台路径）
+pnpm --filter @os/mcp build                 # 单文件 dist/main.cjs，可不带 node_modules 部署：node dist/main.cjs
+```
+
+快照结构与工具入出参以 `docs/design/rl-v1.example.json` 和 `packages/shared/src/rl/` 为准。只保存账号别名、标题、必要摘要、状态、时间、业务 ID 与站内 https 链接；不保存 Cookie、凭据、整页或题目正文。
 
 ## 环境变量
 
@@ -80,10 +109,11 @@ pnpm cli source:collect <code>         # 前台执行一次真实采集并打印
 apps/
 ├── server/        # Fastify API + 托管 Web 构建产物
 ├── web/           # React SPA（商机、来源、任务中心、设置、收益统计）
-└── worker/        # 采集/分析/通知 worker + 采集 CLI
+├── mcp/           # 只读 MCP（query_rl）：事业助理查询 RL 监测快照
+└── worker/        # 采集/分析/通知 worker + 采集 CLI + RL 监测 CLI
 packages/
 ├── core/          # 领域模型、评分、Prisma、队列封装
-├── shared/        # Zod schema（API、配置、LLM 输出）
+├── shared/        # Zod schema（API、配置、LLM 输出、RL 监测契约）
 ├── collectors/    # 来源 Adapter（Playwright 采集）
 └── skills/        # LLM Skills 提示词
 docs/              # PRD、概要设计、分模块设计、WEBHOOK

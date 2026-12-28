@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-26T14:30:00+08:00",
+  "historyFrom": "2026-12-20T00:00:00+08:00",
+  "channels": [
+    {
+      "site": "talents_ai",
+      "account": "main",
+      "channel": "projects",
+      "scope": "all-v1",
+      "checkedAt": "2026-12-26T14:30:00+08:00",
+      "lastSuccessAt": "2026-12-26T14:30:00+08:00",
+      "status": "ok",
+      "coverage": "complete",
+      "items": [
+        {
+          "id": "demo-p",
+          "title": "示例项目 A",
+          "url": "https://www.talents-ai.com/",
+          "state": "open",
+          "rawState": "可报名",
+          "deadline": null
+        }
+      ]
+    },
+    {
+      "site": "talents_ai",
+      "account": "main",
+      "channel": "notices",
+      "scope": "all-v1",
+      "checkedAt": "2026-12-26T14:30:00+08:00",
+      "lastSuccessAt": "2026-12-26T14:30:00+08:00",
+      "status": "ok",
+      "coverage": "complete",
+      "items": [
+        {
+          "id": "demo-n",
+          "title": "示例招募通知",
+          "url": "https://www.talents-ai.com/",
+          "unread": true
+        }
+      ]
+    },
+    {
+      "site": "siriser",
+      "account": "main",
+      "channel": "projects",
+      "scope": "all-v1",
+      "checkedAt": "2026-12-26T14:30:00+08:00",
+      "lastSuccessAt": null,
+      "status": "login_required",
+      "coverage": "none",
+      "items": []
+    },
+    {
+      "site": "siriser",
+      "account": "main",
+      "channel": "notices",
+      "scope": "all-v1",
+      "checkedAt": "2026-12-26T14:30:00+08:00",
+      "lastSuccessAt": null,
+      "status": "login_required",
+      "coverage": "none",
+      "items": []
+    }
+  ],
+  "events": [
+    {
+      "site": "talents_ai",
+      "account": "main",
+      "channel": "projects",
+      "scope": "all-v1",
+      "eventId": "ev-demo-p",
+      "kind": "discovered",
+      "at": "2026-12-26T14:30:00+08:00",
+      "item": {
+        "id": "demo-p",
+        "title": "示例项目 A",
+        "url": "https://www.talents-ai.com/",
+        "state": "open",
+        "rawState": "可报名",
+        "deadline": null
+      }
+    },
+    {
+      "site": "talents_ai",
+      "account": "main",
+      "channel": "notices",
+      "scope": "all-v1",
+      "eventId": "ev-demo-n",
+      "kind": "discovered",
+      "at": "2026-12-26T14:30:00+08:00",
+      "item": {
+        "id": "demo-n",
+        "title": "示例招募通知",
+        "url": "https://www.talents-ai.com/",
+        "unread": true
+      }
+    }
+  ]
+}
