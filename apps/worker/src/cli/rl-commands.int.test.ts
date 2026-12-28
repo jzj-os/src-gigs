@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { Command } from 'commander';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import type { RlBrowserManager } from '@os/collectors';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ingestRlBatch, type Db } from '@os/core';
 import {
@@ -138,6 +140,60 @@ describe('rl:* 命令（集成）', () => {
     await program.parseAsync(['rl:export'], { from: 'user' });
 
     expect(out).toEqual(['未导出：已有快照比本次结果更新']);
+  });
+
+  it('rl:login --wait [秒]：不靠回车，按给定时限等登录；不给秒数用默认 10 分钟', async () => {
+    const runLogin = vi.fn(async () => ({ outcome: 'logged_in' as const, bound: true, lines: ['TalentsAI/main 已登录'] }));
+    const register = () => {
+      const program = new Command();
+      program.exitOverride();
+      registerRlCommands(program, () => ({
+        db,
+        snapshotPath,
+        now: () => NOW,
+        out: (line) => out.push(line),
+        err: (line) => err.push(line),
+        setExitCode: (code) => exitCodes.push(code),
+        createBrowser: () => ({}) as RlBrowserManager,
+        getAdapter: () => null,
+        runLogin,
+      }));
+      return program;
+    };
+    out = [];
+
+    await register().parseAsync(['rl:login', 'talents_ai', '--wait', '90'], { from: 'user' });
+    await register().parseAsync(['rl:login', 'talents_ai', 'second', '--wait'], { from: 'user' });
+
+    expect(runLogin).toHaveBeenNthCalledWith(1, expect.anything(), 'talents_ai', 'main', {
+      waitForLogin: { timeoutMs: 90_000 },
+    });
+    expect(runLogin).toHaveBeenNthCalledWith(2, expect.anything(), 'talents_ai', 'second', {
+      waitForLogin: { timeoutMs: 600_000 },
+    });
+    expect(out).toEqual(['TalentsAI/main 已登录', 'TalentsAI/main 已登录']);
+    expect(exitCodes).toEqual([]);
+  });
+
+  it('rl:login --wait 不是数字：报错并失败退出', async () => {
+    out = [];
+    err = [];
+    exitCodes = [];
+    const program = new Command();
+    program.exitOverride();
+    registerRlCommands(program, () => ({
+      db,
+      snapshotPath,
+      now: () => NOW,
+      out: (line) => out.push(line),
+      err: (line) => err.push(line),
+      setExitCode: (code) => exitCodes.push(code),
+    }));
+
+    await program.parseAsync(['rl:login', 'talents_ai', '--wait', 'soon'], { from: 'user' });
+
+    expect(err[0]).toContain('秒');
+    expect(exitCodes).toEqual([1]);
   });
 
   it('rl:report：输出报告；非法视图报错并失败退出', async () => {

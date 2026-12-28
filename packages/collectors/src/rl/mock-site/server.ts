@@ -23,6 +23,8 @@ export interface RlMockState {
   clientSideLogin: boolean;
   /** 通知详情被打开的次数——打开会标已读，采集不得打开 */
   detailHits: number;
+  /** 非 null 时：登录页在该毫秒数后自己跳回入口，并视为本人已完成登录（登录态变为已登录） */
+  loginRedirectMs: number | null;
 }
 
 export interface RlMockSite {
@@ -82,6 +84,7 @@ export async function startRlMockSite(initial: Partial<RlMockState> = {}): Promi
     failHallPage: null,
     repeatHall: false,
     detailHits: 0,
+    loginRedirectMs: null,
     ...initial,
   };
   const app = fastify({ logger: false, forceCloseConnections: true });
@@ -104,9 +107,15 @@ export async function startRlMockSite(initial: Partial<RlMockState> = {}): Promi
     return reply.code(200).send(render());
   };
 
-  app.get('/login', async () =>
-    page('<h1>登录</h1><form><input name="phone" /></form>'),
-  );
+  app.get('/login', async () => {
+    if (state.loginRedirectMs === null) {
+      return page('<h1>登录</h1><form><input name="phone" /></form>');
+    }
+    state.loggedIn = true;
+    state.identity ??= 'expert-1001';
+    const script = `<script>setTimeout(function () { location.href = '/expert/dashboard'; }, ${state.loginRedirectMs});</script>`;
+    return page(`<h1>登录</h1><form><input name="phone" /></form>${script}`);
+  });
 
   app.get('/expert/dashboard', async (_request, reply) => {
     if (state.clientSideLogin && !state.loggedIn) {

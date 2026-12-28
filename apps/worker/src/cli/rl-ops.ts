@@ -107,10 +107,16 @@ interface AfterConfirm {
   readonly marker: string | null;
 }
 
+export interface RlLoginOptions {
+  /** 给定时不等终端回车，而是等页面自己离开登录页（最多 timeoutMs） */
+  readonly waitForLogin?: { readonly timeoutMs: number; readonly pollMs?: number };
+}
+
 export async function runRlLogin(
   deps: RlOpsDeps,
   site: string,
   account: string = DEFAULT_ACCOUNT,
+  options: RlLoginOptions = {},
 ): Promise<RlLoginResult> {
   const adapter = requireAdapter(deps, site);
   const waitForConfirm = deps.waitForConfirm ?? (async () => undefined);
@@ -121,7 +127,12 @@ export async function runRlLogin(
     { headed: true, browser: RL_SITE_BROWSERS[adapter.site] },
     async (ctx) => {
       await openEntry(ctx, adapter);
-      await waitForConfirm();
+      if (options.waitForLogin === undefined) {
+        await waitForConfirm();
+      } else {
+        // 只等页面地址离开登录页：不刷新、不导航，本人正在这个页面上登录
+        await ctx.waitForUrlToLeave(adapter.loginUrlPattern, options.waitForLogin);
+      }
       return readAfterConfirm(ctx, adapter);
     },
   );

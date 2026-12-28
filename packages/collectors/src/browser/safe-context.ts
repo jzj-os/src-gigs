@@ -53,6 +53,14 @@ export interface SafeContext {
     url: string;
     html: string;
   }>;
+  /**
+   * 等页面地址离开 pattern 匹配的页面（如本人完成登录后离开登录页）。
+   * 只读取地址，不导航、不刷新——本人正在该页面上操作。返回 'left' 或 'timeout'。
+   */
+  waitForUrlToLeave(
+    pattern: RegExp,
+    options?: { readonly timeoutMs?: number; readonly pollMs?: number },
+  ): Promise<'left' | 'timeout'>;
 }
 
 const NAVIGATION_TIMEOUT_MS = 60_000;
@@ -63,6 +71,8 @@ const READY_SELECTOR_TIMEOUT_MS = 15_000;
 const SETTLE_STABLE_MS = 1500;
 const SETTLE_MAX_MS = 10_000;
 const SETTLE_POLL_MS = 250;
+const URL_LEAVE_TIMEOUT_MS = 10 * 60 * 1000;
+const URL_LEAVE_POLL_MS = 1000;
 const STATE_POLL_INTERVAL_MS = 100;
 // scrollForFullList：单轮滚动后的稳定判定轮数与轮数上限（zhipin 实测
 // 每轮 +15 条；用户要求默认滚动 5 页 ≈ 75 条/入口，2026-12-03）
@@ -194,6 +204,16 @@ export function createSafeContext(
         }
       }
       return { url: page.url(), html: await page.content() };
+    },
+    async waitForUrlToLeave(pattern, options = {}) {
+      const timeoutMs = options.timeoutMs ?? URL_LEAVE_TIMEOUT_MS;
+      const pollMs = options.pollMs ?? URL_LEAVE_POLL_MS;
+      const startedAt = Date.now();
+      while (pattern.test(page.url())) {
+        if (Date.now() - startedAt >= timeoutMs) return 'timeout';
+        await page.waitForTimeout(pollMs);
+      }
+      return 'left';
     },
   };
 }

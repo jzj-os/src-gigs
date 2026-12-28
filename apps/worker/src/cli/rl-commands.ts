@@ -7,7 +7,7 @@ import { QueryRlInputSchema, RL_SITE_LABELS } from '@os/shared';
 import { addRlAccount, describeAccount, listRlAccounts } from './rl-accounts';
 import { exportRlSnapshot } from './rl-export';
 import { readRlReport } from './rl-report';
-import { runRlCheckNow, runRlLogin, setRlSchedule } from './rl-ops';
+import { runRlCheckNow, runRlLogin, setRlSchedule, type RlLoginOptions } from './rl-ops';
 
 // 10-rl-monitor.md：`pnpm cli rl:*` 命令装配（账号绑定、导出快照、阅读报告、检查、调度、登录）。
 // 逻辑在 rl-accounts / rl-export / rl-report / rl-ops；这里只做参数解析与输出。
@@ -25,12 +25,17 @@ export interface RlCliDeps {
   readonly getAdapter?: (site: string) => RlSiteAdapter | null;
   /** 等用户确认已登录（CLI 传入 readline；测试传 no-op） */
   readonly waitForConfirm?: () => Promise<void>;
+  /** 登录流程（默认真实实现；测试注入） */
+  readonly runLogin?: typeof runRlLogin;
 }
 
 type Action = (deps: RlCliDeps, args: readonly string[]) => Promise<void>;
 
 const EXIT_FAILURE = 1;
 const DEFAULT_ACCOUNT = 'main';
+// rl:login --wait 不带秒数时的等待时限
+const DEFAULT_LOGIN_WAIT_SECONDS = 600;
+const MAX_LOGIN_WAIT_SECONDS = 30 * 60;
 // 只用于 handler 的结构化日志；面向用户的输出一律走 deps.out
 const QUIET_LOGGER = createLogger('cli', { level: 'silent' });
 
@@ -123,16 +128,41 @@ async function scheduleAction(deps: RlCliDeps, [site, flag]: readonly string[]):
   deps.out(await setRlSchedule(deps.db, site ?? '', flag === 'on'));
 }
 
-// 本人登录：headed 打开该账号专属的浏览器窗口，完成登录后回终端确认
-async function loginAction(deps: RlCliDeps, [site, account]: readonly string[]): Promise<void> {
-  if (site === undefined) {
-    throw new AppError('VALIDATION_ERROR', '用法：pnpm cli rl:login <site> [account]');
+interface LoginCliOptions {
+  readonly wait?: string | true;
+}
+
+// --wait [秒]：不等回车，等页面自己离开登录页
+function loginWaitOf(wait: string | true | undefined): RlLoginOptions {
+  if (wait === undefined) return {};
+  if (wait === true) return { waitForLogin: { timeoutMs: DEFAULT_LOGIN_WAIT_SECONDS * 1000 } };
+  const seconds = Number.parseInt(wait, 10);
+  if (!/^\d+$/.test(wait) || seconds < 1 || seconds > MAX_LOGIN_WAIT_SECONDS) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      `--wait 的秒数须是 1–${MAX_LOGIN_WAIT_SECONDS} 的整数`,
+    );
   }
+  return { waitForLogin: { timeoutMs: seconds * 1000 } };
+}
+
+// 本人登录：headed 打开该账号专属的浏览器窗口；完成后回终端按回车，或用 --wait 等页面自动离开登录页
+async function loginAction(
+  deps: RlCliDeps,
+  [site, account]: readonly string[],
+  options: LoginCliOptions,
+): Promise<void> {
+  if (site === '') {
+    throw new AppError('VALIDATION_ERROR', '用法：pnpm cli rl:login <site> [account] [--wait [秒]]');
+  }
+  // 先校验参数，再准备浏览器
+  const wait = loginWaitOf(options.wait);
   const { browser, getAdapter } = browserDeps(deps);
-  const result = await runRlLogin(
+  const result = await (deps.runLogin ?? runRlLogin)(
     { ...deps, log: QUIET_LOGGER, browser, getAdapter },
-    site,
-    account ?? DEFAULT_ACCOUNT,
+    site ?? '',
+    account === '' ? DEFAULT_ACCOUNT : account,
+    wait,
   );
   for (const line of result.lines) deps.out(line);
   if (result.outcome === 'logged_out') deps.setExitCode(EXIT_FAILURE);
@@ -176,8 +206,23 @@ export function registerRlCommands(program: Command, createDeps: () => RlCliDeps
     .description('按站点开启或关闭定时检查（默认关闭）')
     .action(guarded(scheduleAction));
 
+  // 带选项的命令：处理函数显式声明第三个参数，commander 才会把选项传进来
+  const guardedWithOptions =
+    (action: (deps: RlCliDeps, args: readonly string[], options: LoginCliOptions) => Promise<void>) =>
+    async (first: string | undefined, second: string | undefined, options: LoginCliOptions): Promise<void> => {
+      const deps = createDeps();
+      try {
+        await action(deps, [first ?? '', second ?? ''], options);
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        deps.err(error.message);
+        deps.setExitCode(EXIT_FAILURE);
+      }
+    };
+
   program
     .command('rl:login <site> [account]')
-    .description('headed 打开该账号的专属浏览器窗口；完成登录后回终端按回车')
-    .action(guarded(loginAction));
+    .description('headed 打开该账号的专属浏览器窗口；完成登录后回终端按回车，或加 --wait 等页面自动离开登录页')
+    .option('--wait [秒]', '不等回车，等页面自己离开登录页；默认 600 秒')
+    .action(guardedWithOptions(loginAction));
 }

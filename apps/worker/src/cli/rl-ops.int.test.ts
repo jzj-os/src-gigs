@@ -43,7 +43,12 @@ describe('RL CLI 操作（集成）', () => {
 
   beforeEach(async () => {
     await clearTables(db);
-    Object.assign(site.state, { loggedIn: true, identity: EXPERT, challenge: false });
+    Object.assign(site.state, {
+      loggedIn: true,
+      identity: EXPERT,
+      challenge: false,
+      loginRedirectMs: null,
+    });
   });
 
   afterAll(async () => {
@@ -87,6 +92,33 @@ describe('RL CLI 操作（集成）', () => {
     expect(account.identityDigest).toBe(identityDigest(EXPERT));
     expect(account.identityBoundAt).not.toBeNull();
     expect(JSON.stringify(account)).not.toContain(EXPERT);
+  });
+
+  it('rl:login --wait：不靠回车，页面自己离开登录页后判定为已登录', async () => {
+    await seed({ pausedReason: 'login_required', identityDigest: null });
+    // 登录页带「800ms 后跳回入口」的脚本，并被视为本人已完成登录
+    Object.assign(site.state, { loggedIn: false, identity: null, loginRedirectMs: 800 });
+
+    const result = await runRlLogin(deps(), 'talents_ai', 'main', {
+      waitForLogin: { timeoutMs: 10_000, pollMs: 100 },
+    });
+
+    expect(result).toMatchObject({ outcome: 'logged_in', bound: true });
+    expect((await db.rlAccount.findFirstOrThrow()).pausedReason).toBeNull();
+  });
+
+  it('rl:login --wait：到时限仍未登录，如实报告未登录且不改动账号', async () => {
+    await seed({ pausedReason: 'login_required', identityDigest: null });
+    Object.assign(site.state, { loggedIn: false, identity: null });
+
+    const result = await runRlLogin(deps(), 'talents_ai', 'main', {
+      waitForLogin: { timeoutMs: 1500, pollMs: 100 },
+    });
+
+    expect(result.outcome).toBe('logged_out');
+    const account = await db.rlAccount.findFirstOrThrow();
+    expect(account.pausedReason).toBe('login_required');
+    expect(account.identityDigest).toBeNull();
   });
 
   it('rl:login：仍未登录时不改动账号', async () => {
