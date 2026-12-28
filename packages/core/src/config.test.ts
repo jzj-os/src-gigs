@@ -176,3 +176,18 @@ describe('loadConfig', () => {
     });
   });
 });
+
+describe('RL_MONITOR_NOTIFY（未登录时的本机提醒开关）', () => {
+  const HOST = { platform: 'darwin', homedir: '/users/me' } as const;
+
+  it('默认开启：退回登录页时弹本机通知', () => {
+    expect(loadConfig(validEnv(), HOST).rlMonitorNotify).toBe(true);
+  });
+
+  it.each([
+    ['false', false],
+    ['true', true],
+  ])('显式设置 %s → %s', (value, expected) => {
+    expect(loadConfig(validEnv({ RL_MONITOR_NOTIFY: value }), HOST).rlMonitorNotify).toBe(expected);
+  });
+});

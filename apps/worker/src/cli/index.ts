@@ -1,3 +1,4 @@
+import { createLocalNotifier } from '../rl-notify';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -116,6 +117,10 @@ registerRlCommands(program, () => {
   return {
     db: rlDb,
     snapshotPath: config.rlMonitorSnapshot,
+    notify: createLocalNotifier({
+      log: createLogger('rl-monitor', { level: config.logLevel }),
+      enabled: config.rlMonitorNotify,
+    }),
     now: () => new Date(),
     out: (line) => console.log(line),
     err: (line) => console.error(line),

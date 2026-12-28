@@ -1,3 +1,4 @@
+import { loginReminderText } from '../rl-notify';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -60,6 +61,8 @@ export interface RlMonitorDeps {
   readonly retryDelayMs?: number;
   /** 按站点取适配器；默认用正式注册表，测试注入模拟站点的适配器 */
   readonly getAdapter?: (site: string) => RlSiteAdapter | null;
+  /** 账号退回登录页时的本机提醒（系统通知）；不给则只落待提醒记录 */
+  readonly notify?: (text: string) => Promise<void>;
 }
 
 export type RlMonitorHandler = (payload: RlMonitorPayload) => Promise<void>;
@@ -122,9 +125,12 @@ async function checkAccount(deps: RlMonitorDeps, account: RlManagedAccount): Pro
           retryDelayMs: deps.retryDelayMs,
         }),
     );
-    if ((await recordBatches(deps, account, result.channels)).blocked) {
+    const outcome = await recordBatches(deps, account, result.channels);
+    if (outcome.blocked) {
       await startBackoff(deps, account.id);
     }
+    // 刚退回登录页（本次新建了待登录提醒）：弹一次本机提醒
+    if (outcome.loginReminded) await notifyLogin(deps, account);
   } catch (error) {
     await recordLaunchFailure(deps, account, runId, error);
   }
@@ -135,11 +141,14 @@ async function recordBatches(
   deps: RlMonitorDeps,
   account: RlManagedAccount,
   batches: readonly RlBatch[],
-): Promise<{ blocked: boolean }> {
+): Promise<{ blocked: boolean; loginReminded: boolean }> {
   let blocked = false;
+  let loginReminded = false;
   for (const batch of batches) {
     const result = await ingestRlBatch(deps.db, batch);
     if (batch.status === 'blocked') blocked = true;
+    // 提醒只在「新建」时有：账号仍处于登录暂停期间不会重复
+    if (batch.status === 'login_required' && result.remindersCreated > 0) loginReminded = true;
     deps.log.info(
       {
         site: account.site,
@@ -153,7 +162,17 @@ async function recordBatches(
       'rl-monitor 栏目完成',
     );
   }
-  return { blocked };
+  return { blocked, loginReminded };
+}
+
+// 提醒发不出去只是少一次本机通知：待提醒记录已经入库，不影响这一轮的结论
+async function notifyLogin(deps: RlMonitorDeps, account: RlManagedAccount): Promise<void> {
+  if (deps.notify === undefined) return;
+  try {
+    await deps.notify(loginReminderText(account.site, account.account));
+  } catch (error) {
+    deps.log.warn({ err: error, site: account.site, account: account.account }, 'RL 登录提醒没有发出');
+  }
 }
 
 function pendingBatches(

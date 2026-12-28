@@ -1,3 +1,4 @@
+import { createLocalNotifier } from './rl-notify';
 import {
   MAINTENANCE_QUEUE,
   createBoss,
@@ -81,6 +82,7 @@ function defaultHandlers(
       now: () => new Date(),
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       snapshotPath: config.rlMonitorSnapshot,
+      notify: createLocalNotifier({ log, enabled: config.rlMonitorNotify }),
     }),
   };
 }

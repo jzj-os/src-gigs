@@ -36,6 +36,8 @@ export interface AppConfig {
   readonly browserProfileDir: string;
   /** RL 监测快照文件（绝对路径），采集器写入、只读 MCP 读取 */
   readonly rlMonitorSnapshot: string;
+  /** RL 账号退回登录页时是否弹本机系统通知（默认开启） */
+  readonly rlMonitorNotify: boolean;
   readonly rawRetentionDays: number;
   readonly logLevel: string;
 }
@@ -92,6 +94,7 @@ const envSchema = z.object({
       .refine((v) => path.isAbsolute(v))
       .optional(),
   ),
+  RL_MONITOR_NOTIFY: bool.optional(),
   RAW_RETENTION_DAYS: num(z.coerce.number().int().min(1).default(90)),
   LOG_LEVEL: z.preprocess(
     emptyToUndefined,
@@ -163,6 +166,7 @@ export function loadConfig(
     },
     browserProfileDir: v.BROWSER_PROFILE_DIR,
     rlMonitorSnapshot: v.RL_MONITOR_SNAPSHOT ?? defaultRlSnapshotPath(host),
+    rlMonitorNotify: v.RL_MONITOR_NOTIFY ?? true,
     rawRetentionDays: v.RAW_RETENTION_DAYS,
     logLevel: v.LOG_LEVEL,
   };

@@ -60,7 +60,10 @@ describe('RL 监测 handler（集成）', () => {
     });
   }
 
-  function createHandler(launch: RlLauncher = bundledLauncher): ReturnType<typeof createRlMonitorHandler> {
+  function createHandler(
+    launch: RlLauncher = bundledLauncher,
+    notify: RlMonitorDeps['notify'] = undefined,
+  ): ReturnType<typeof createRlMonitorHandler> {
     const deps: RlMonitorDeps = {
       db,
       log,
@@ -71,6 +74,7 @@ describe('RL 监测 handler（集成）', () => {
       retryDelayMs: 0,
       // 模拟站点对外也自称 talents_ai：按站点名注入它的适配器，而不是正式注册表里的那一个
       getAdapter: (siteName) => (siteName === 'talents_ai' ? site.adapter : null),
+      notify,
     };
     return createRlMonitorHandler(deps);
   }
@@ -111,6 +115,30 @@ describe('RL 监测 handler（集成）', () => {
     expect(items.every((item) => item.missStreak === 0)).toBe(true);
     const reminders = await db.rlReminder.findMany();
     expect(reminders.map((reminder) => reminder.kind)).toEqual(['login_required']);
+  });
+
+  it('退回登录页的那一刻弹一次本机提醒（平台 · 浏览器 · 账号别名 · 去登录），仍在登录暂停时不重复', async () => {
+    await seedAccount();
+    await createHandler()({ trigger: 'manual' });
+    site.state.loggedIn = false;
+    const notify = vi.fn<NonNullable<RlMonitorDeps['notify']>>(async () => undefined);
+
+    await createHandler(bundledLauncher, notify)({ trigger: 'manual' });
+    await createHandler(bundledLauncher, notify)({ trigger: 'manual' });
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith('TalentsAI · Chrome · main · 去登录');
+  });
+
+  it('提醒弹不出来不影响入库：栏目状态照常记为未登录', async () => {
+    await seedAccount();
+    site.state.loggedIn = false;
+
+    await createHandler(bundledLauncher, async () => {
+      throw new Error('not authorized');
+    })({ trigger: 'manual' });
+
+    expect((await channelStates()).map((state) => state.lastStatus)).toEqual(['login_required', 'login_required']);
   });
 
   it('登录后一次手动检查即解除暂停', async () => {
