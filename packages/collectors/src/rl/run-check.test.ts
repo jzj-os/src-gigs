@@ -144,6 +144,24 @@ describe('runRlCheck（单账号一轮检查）', () => {
     expect(ctx.fetchHtml).toHaveBeenCalledTimes(3);
   });
 
+  it('身份页就是入口页（如 TalentsAI、晓天睿士）：复用已加载的入口页面，不重复导航', async () => {
+    const ctx = fakeContext([
+      { url: ENTRY, html: IDENTIFIED },
+      { url: NOTICES, html: 'notices-empty' },
+      { url: HALL, html: 'hall-1' },
+    ]);
+
+    const result = await runRlCheck(
+      ctx,
+      deps({ adapter: adapter({ identity: { url: ENTRY, read: () => EXPERT } }) }),
+    );
+
+    expect(result.identity).toBe('match');
+    expect(statuses(result.channels)).toEqual(['notices:ok', 'projects:ok']);
+    expect(ctx.fetchHtml).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(ctx.fetchHtml).mock.calls.map(([url]) => url)).toEqual([ENTRY, NOTICES, HALL]);
+  });
+
   it('入口出现挑战页：立即停该账号，两个栏目都是 blocked', async () => {
     const ctx = fakeContext([appError('CHALLENGE_DETECTED')]);
 

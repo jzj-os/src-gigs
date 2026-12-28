@@ -93,7 +93,7 @@ export async function runRlCheck(ctx: SafeContext, deps: RlCheckDeps): Promise<R
     }
     // 公开读取的站点没有账号可核对；其余站点先比对页面身份摘要
     if (deps.adapter.publicReads !== true) {
-      const identity = await verifyAccount(ctx, deps);
+      const identity = await verifyAccount(ctx, deps, settled.html);
       if (identity.verdict !== 'match') {
         return {
           identity: identity.verdict,
@@ -114,12 +114,17 @@ export async function runRlCheck(ctx: SafeContext, deps: RlCheckDeps): Promise<R
 async function verifyAccount(
   ctx: SafeContext,
   deps: RlCheckDeps,
+  entryHtml: string,
 ): Promise<{ verdict: IdentityVerdict; detail: string }> {
   const { identity } = deps.adapter;
   if (identity === null) return { verdict: 'unknown', detail: IDENTITY_PENDING_DETAIL };
   if (deps.boundIdentity === null) return { verdict: 'unbound', detail: UNBOUND_DETAIL };
-  const page = await ctx.fetchHtml(identity.url);
-  const marker = identity.read(page.html);
+  // 身份页就是入口页时复用已加载并稳定下来的页面，不重复导航（省一次限速等待）
+  const html =
+    identity.url === deps.adapter.entryUrl
+      ? entryHtml
+      : (await ctx.fetchHtml(identity.url)).html;
+  const marker = identity.read(html);
   if (marker === null || marker === '')
     return { verdict: 'unknown', detail: IDENTITY_UNREADABLE_DETAIL };
   return verifyIdentity(deps.boundIdentity, marker) === 'match'

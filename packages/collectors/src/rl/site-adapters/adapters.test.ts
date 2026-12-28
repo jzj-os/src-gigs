@@ -6,8 +6,8 @@ import { getRlSiteAdapter } from '../adapters';
 import { createSiriserAdapter } from './siriser';
 import { createTalentsAiAdapter } from './talents-ai';
 
-// 10-rl-monitor.md：适配器里只写有实证的事实。这里的用例取自 2026-12-27 未登录现场核对
-// 实际观察到的跳转与地址；登录后才能看到的部分保持 null（待验），不得凭猜测填写。
+// 10-rl-monitor.md：适配器里只写有实证的事实。未登录一侧取自 2026-12-27 的现场核对（实际观察到的
+// 跳转与地址），登录后一侧取自 2026-12-28；没有实证的部分保持 null（待验），不得凭猜测填写。
 const guard = (finalUrl: string, adapter = createTalentsAiAdapter()) => ({
   httpStatus: 200,
   finalUrl,
@@ -31,12 +31,13 @@ describe('TalentsAI 适配器', () => {
     ).not.toThrow();
   });
 
-  it('项目大厅、通知、账号识别点未经登录后核对：保持待验（null）', () => {
+  it('登录后核对（2026-12-28）：账号识别点在工作台页头，项目列表在项目大厅；通知仍待验', () => {
     const adapter = createTalentsAiAdapter();
 
-    expect(adapter.projects).toBeNull();
+    expect(adapter.identity?.url).toBe(adapter.entryUrl);
+    expect(adapter.projects?.url).toBe('https://www.talents-ai.com/expert/project-square');
+    // 消息中心是点开才加载的抽屉：不点击就读不到，保持待验
     expect(adapter.notices).toBeNull();
-    expect(adapter.identity).toBeNull();
   });
 
   it('跳到站外其他域名仍视为未知跳转', () => {
@@ -63,12 +64,13 @@ describe('晓天睿士 适配器', () => {
     ).not.toThrow();
   });
 
-  it('登录后的部分保持待验（null）', () => {
+  it('登录后核对（2026-12-28）：入口自动到工作台，账号识别点取工作台问候语，项目列表在项目中心；通知仍待验', () => {
     const adapter = createSiriserAdapter();
 
-    expect(adapter.projects).toBeNull();
+    expect(adapter.identity?.url).toBe(adapter.entryUrl);
+    expect(adapter.projects?.url).toBe('https://www.siriser.com/siriser/market');
+    // 「全部消息」是点击才打开的面板：不点击就读不到，保持待验
     expect(adapter.notices).toBeNull();
-    expect(adapter.identity).toBeNull();
   });
 });
 

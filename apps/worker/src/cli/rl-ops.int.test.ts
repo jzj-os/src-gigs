@@ -48,6 +48,7 @@ describe('RL CLI 操作（集成）', () => {
       identity: EXPERT,
       challenge: false,
       loginRedirectMs: null,
+      lateIdentityMs: null,
     });
   });
 
@@ -92,6 +93,17 @@ describe('RL CLI 操作（集成）', () => {
     expect(account.identityDigest).toBe(identityDigest(EXPERT));
     expect(account.identityBoundAt).not.toBeNull();
     expect(JSON.stringify(account)).not.toContain(EXPERT);
+  });
+
+  it('rl:login：页头用户名在页面加载后才渲染（单页应用）时，等页面稳定再读，照样能绑定', async () => {
+    site.state.lateIdentityMs = 900;
+    await seed({ pausedReason: null, identityDigest: null });
+
+    const result = await runRlLogin(deps(), 'talents_ai');
+
+    expect(result.outcome).toBe('logged_in');
+    expect(result.bound).toBe(true);
+    expect((await db.rlAccount.findFirstOrThrow()).identityDigest).toBe(identityDigest(EXPERT));
   });
 
   it('rl:login --wait：不靠回车，页面自己离开登录页后判定为已登录', async () => {

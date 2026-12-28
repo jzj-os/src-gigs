@@ -27,6 +27,8 @@ export interface RlMockState {
   lazyProjectsMs: number | null;
   /** 非 null 时：登录页在该毫秒数后自己跳回入口，并视为本人已完成登录（登录态变为已登录） */
   loginRedirectMs: number | null;
+  /** 非 null 时工作台的用户名在页面加载后由前端脚本延迟该毫秒数再渲染（单页应用） */
+  lateIdentityMs: number | null;
 }
 
 export interface RlMockSite {
@@ -93,6 +95,7 @@ export async function startRlMockSite(initial: Partial<RlMockState> = {}): Promi
     detailHits: 0,
     lazyProjectsMs: null,
     loginRedirectMs: null,
+    lateIdentityMs: null,
     ...initial,
   };
   const app = fastify({ logger: false, forceCloseConnections: true });
@@ -132,7 +135,17 @@ export async function startRlMockSite(initial: Partial<RlMockState> = {}): Promi
         .code(200)
         .send(page('<h1>专家工作台</h1><script>setTimeout(function () { location.href = "/login"; }, 400);</script>'));
     }
-    return guarded(() => page(`<h1>专家工作台</h1><span data-user="${state.identity ?? ''}">我</span>`), reply);
+    if (state.lateIdentityMs === null) {
+      return guarded(() => page(`<h1>专家工作台</h1><span data-user="${state.identity ?? ''}">我</span>`), reply);
+    }
+    // 单页应用：页头用户名在页面加载之后才由前端脚本渲染
+    return guarded(
+      () =>
+        page(
+          `<h1>专家工作台</h1><span data-user="">我</span><script>setTimeout(function () { document.querySelector("[data-user]").setAttribute("data-user", ${JSON.stringify(state.identity ?? '')}); }, ${state.lateIdentityMs});</script>`,
+        ),
+      reply,
+    );
   });
 
   app.get('/expert/notices', async (_request, reply) => guarded(() => noticesPage(state), reply));

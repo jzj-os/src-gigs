@@ -160,19 +160,24 @@ async function openEntry(ctx: SafeContext, adapter: RlSiteAdapter): Promise<void
   }
 }
 
+// 登录后读页面身份标识。单页应用的页头用户名、问候语都是在页面加载之后才由前端脚本渲染的，
+// 所以一律等页面稳定下来再读，不在 load 那一刻取。
 async function readAfterConfirm(ctx: SafeContext, adapter: RlSiteAdapter): Promise<AfterConfirm> {
-  let entry: { url: string; html: string };
-  try {
-    entry = await ctx.fetchHtml(adapter.entryUrl);
-  } catch (error) {
-    if (!(error instanceof AppError) || error.code !== SESSION_EXPIRED) throw error;
-    return { loggedIn: false, marker: null };
-  }
-  // 地址没变但页面仍是登录表单（单页应用）：同样算未登录
-  if (isLoginPage(adapter, entry)) return { loggedIn: false, marker: null };
+  const settled = await ctx.awaitSettled();
+  if (isLoginPage(adapter, settled)) return { loggedIn: false, marker: null };
   if (adapter.identity === null) return { loggedIn: true, marker: null };
-  const page = await ctx.fetchHtml(adapter.identity.url);
+  // 身份页就是入口页时复用当前页面；否则导航过去并同样等稳定
+  const page =
+    adapter.identity.url === adapter.entryUrl ? settled : await loadSettled(ctx, adapter.identity.url);
   return { loggedIn: true, marker: adapter.identity.read(page.html) };
+}
+
+async function loadSettled(
+  ctx: SafeContext,
+  url: string,
+): Promise<{ url: string; html: string }> {
+  await ctx.fetchHtml(url);
+  return ctx.awaitSettled();
 }
 
 async function finishLogin(
