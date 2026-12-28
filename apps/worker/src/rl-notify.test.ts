@@ -17,10 +17,12 @@ describe('loginReminderText', () => {
 
 describe('createLocalNotifier', () => {
   const log = createLogger('rl-notify-test', { level: 'silent' });
+  // 系统通知是 macOS 专属能力：用例显式声明所在系统，结果不随跑测试的机器变化
+  const MACOS = 'darwin' as const;
 
   it('用 osascript 弹系统通知，标题固定，正文是提醒文字', async () => {
     const run = vi.fn<RunCommand>(async () => undefined);
-    const notify = createLocalNotifier({ log, run });
+    const notify = createLocalNotifier({ log, run, hostPlatform: MACOS });
 
     await notify('晓天睿士 · Chrome · main · 去登录');
 
@@ -34,7 +36,7 @@ describe('createLocalNotifier', () => {
 
   it('正文里的引号和反斜杠转义后再交给 AppleScript', async () => {
     const run = vi.fn<RunCommand>(async () => undefined);
-    const notify = createLocalNotifier({ log, run });
+    const notify = createLocalNotifier({ log, run, hostPlatform: MACOS });
 
     await notify('带 "引号" 和 \\ 反斜杠');
 
@@ -48,16 +50,27 @@ describe('createLocalNotifier', () => {
       throw new Error('not authorized');
     });
     const warn = vi.fn();
-    const notify = createLocalNotifier({ log: { ...log, warn }, run });
+    const notify = createLocalNotifier({ log: { ...log, warn }, run, hostPlatform: MACOS });
 
     await expect(notify('x')).resolves.toBeUndefined();
 
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('不在 macOS 上（如 Linux 的 CI 或服务器）：不弹通知，也不报错', async () => {
+    const run = vi.fn<RunCommand>(async () => undefined);
+    const warn = vi.fn();
+    const notify = createLocalNotifier({ log: { ...log, warn }, run, hostPlatform: 'linux' });
+
+    await expect(notify('晓天睿士 · Chrome · main · 去登录')).resolves.toBeUndefined();
+
+    expect(run).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('开关关闭时什么都不做', async () => {
     const run = vi.fn<RunCommand>(async () => undefined);
-    const notify = createLocalNotifier({ log, run, enabled: false });
+    const notify = createLocalNotifier({ log, run, enabled: false, hostPlatform: MACOS });
 
     await notify('x');
 
