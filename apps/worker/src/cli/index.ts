@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
 
 import { Command } from 'commander';
 import { createBoss, createDb, createLogger, destroyBoss, loadConfig } from '@os/core';
@@ -12,6 +13,7 @@ import {
 import { runSourceLogin } from './source-login';
 import { runSourceCapture } from './source-capture';
 import { registerRlCommands } from './rl-commands';
+import { loadEnvFile } from './load-env';
 import { createCollectionHandler } from '../handlers/collection';
 
 // 06-collector.md §7：CLI 面向用户的输出用 console.log（AGENTS.md §4 允许）。
@@ -19,6 +21,10 @@ import { createCollectionHandler } from '../handlers/collection';
 
 const program = new Command();
 program.name('cli').description('Order Scout 采集 CLI');
+
+// README 约定「填好 .env 后直接 pnpm cli …」：加载仓库根目录的 .env。
+// 已在环境里设置的变量优先；没有 .env 时照旧只读环境变量。
+loadEnvFile(fileURLToPath(new URL('../../../../.env', import.meta.url)));
 
 // 06 §3：CLI 与 worker 共用 Adapter 注册表，入口处注册（幂等）
 registerBuiltinAdapters();
