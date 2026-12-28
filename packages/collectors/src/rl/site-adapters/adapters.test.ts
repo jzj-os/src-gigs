@@ -78,15 +78,8 @@ describe('RL 站点适配器注册表', () => {
     expect(getRlSiteAdapter('siriser')?.site).toBe('siriser');
   });
 
-  it.each([
-    'yanyun',
-    'meetchances',
-    'vendetech',
-    'corexpertdata',
-    'experthub',
-    'langhui',
-    'unknown',
-  ])('尚未现场核对的站点 %s 不提供适配器', (site) => {
-    expect(getRlSiteAdapter(site)).toBeNull();
+  it('清单之外的站点不提供适配器', () => {
+    expect(getRlSiteAdapter('unknown')).toBeNull();
+    expect(getRlSiteAdapter('linkedin')).toBeNull();
   });
 });

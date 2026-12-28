@@ -45,6 +45,7 @@ export function registerBuiltinAdapters(): void {
 
 // 10-rl-monitor.md：RL 专家平台监测（站点适配器、列表读取、单账号检查、浏览器入口、模拟站点）
 export { getRlSiteAdapter } from './rl/adapters';
+export { isLoginPage, NO_LOGIN_URL_EVIDENCE } from './rl/login-evidence';
 export { readRlList, type RlChannelRead } from './rl/read-channel';
 export {
   RL_RETRY_DELAY_MS,

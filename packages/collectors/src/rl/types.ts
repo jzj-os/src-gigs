@@ -54,6 +54,11 @@ export interface RlSiteAdapter {
   readonly allowedHosts: readonly string[];
   /** 命中即判定为未登录（browser/guards 的 SESSION_EXPIRED） */
   readonly loginUrlPattern: RegExp;
+  /**
+   * 地址不变的单页应用（如焱云首页即登录表单）：登录页的 HTML 证据。
+   * 页面加载并稳定后命中即判定为未登录。
+   */
+  readonly loginHtmlPattern?: RegExp;
   readonly challengeSelectors: readonly string[];
   /** 已核对的入口：未登录时会被带到登录页，用于判断登录状态 */
   readonly entryUrl: string;

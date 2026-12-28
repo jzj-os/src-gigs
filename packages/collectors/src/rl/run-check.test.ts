@@ -122,6 +122,14 @@ describe('runRlCheck（单账号一轮检查）', () => {
     expect(ctx.fetchHtml).toHaveBeenCalledTimes(1);
   });
 
+  it('地址不变但页面仍是登录表单（如焱云）：按页面内容判为未登录', async () => {
+    const ctx = fakeContext([{ url: ENTRY, html: IDENTIFIED }]);
+
+    const result = await runRlCheck(ctx, deps({ adapter: adapter({ loginHtmlPattern: /data-user=/ }) }));
+
+    expect(statuses(result.channels)).toEqual(['notices:login_required', 'projects:login_required']);
+  });
+
   it('入口出现挑战页：立即停该账号，两个栏目都是 blocked', async () => {
     const ctx = fakeContext([appError('CHALLENGE_DETECTED')]);
 

@@ -74,13 +74,13 @@ pnpm cli source:collect <code>         # 前台执行一次真实采集并打印
 pnpm cli rl:account add talents_ai [main]   # 绑定平台账号：默认启用、调度关闭
 pnpm cli rl:account list                    # 各账号与两个栏目的检查状态
 pnpm cli rl:check [site] [account]          # 立即检查一轮（可只查某个站点或账号）
-pnpm cli rl:login <site> [account]          # 打开该账号的专属浏览器窗口，本人登录后按回车
+pnpm cli rl:login <site> [account] [--wait]  # 打开该账号的专属浏览器窗口；本人登录后按回车，或加 --wait 等页面自动离开登录页
 pnpm cli rl:schedule <site> <on|off>        # 按站点开启 / 关闭定时检查（默认关闭）
 pnpm cli rl:export                          # 从数据库导出脱敏快照（原子替换）
 pnpm cli rl:report [view] [site]            # 读取快照打印报告：overview|projects|notices|changes|health
 ```
 
-**待登录核对**：TalentsAI 与晓天睿士目前只核实了未登录一侧（入口、登录跳转、登录方式，2026-12-27 用全新配置实测）。项目大厅、通知列表和账号识别点只在登录后可见，按设计不做猜测：采集时如实报告「待现场核对」，不会用猜的选择器去读真实平台。核对步骤：`pnpm cli rl:login talents_ai` 登录 → 告知实现者 → 依据真实页面补齐适配器（`packages/collectors/src/rl/site-adapters/`）。其余六个站点尚未登记适配器。
+**待登录核对**：TalentsAI 与晓天睿士目前只核实了未登录一侧（入口、登录跳转、登录方式，2026-12-27 用全新配置实测）。项目大厅、通知列表和账号识别点只在登录后可见，按设计不做猜测：采集时如实报告「待现场核对」，不会用猜的选择器去读真实平台。核对步骤：`pnpm cli rl:login talents_ai` 登录 → 告知实现者 → 依据真实页面补齐适配器（`packages/collectors/src/rl/site-adapters/`）。其余六个站点已登记适配器，但同样只核实了未登录一侧，登录后待核对。
 
 检查规则：每个「站点 × 账号」一个专属浏览器配置（`BROWSER_PROFILE_DIR/rl/<site>/<account>`），平台要求 Edge 的站点只用 Edge、不可用时明确报错；未登录 / 被拦截 / 身份无法确认时都不采集、不清空已有结果；验证码与风控后该账号退避一小时。调度默认关闭，时段为上海时间 08:00–23:00，间隔按站点阶段（15 分钟 / 每小时 / 每日）。
 

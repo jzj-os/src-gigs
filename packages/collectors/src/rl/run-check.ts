@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { AppError } from '@os/core';
 
 import type { SafeContext } from '../browser/safe-context';
+import { isLoginPage } from './login-evidence';
 import { readRlList, type RlChannelRead } from './read-channel';
 import type { RlItemDraft, RlListSpec, RlSiteAdapter } from './types';
 
@@ -81,7 +82,7 @@ export async function runRlCheck(ctx: SafeContext, deps: RlCheckDeps): Promise<R
     // 前端路由守卫做的客户端跳转（会话接口返回 401 后才跳登录页）发生在 load 事件之后：
     // 等跳转结束后再看最终地址，否则会把「正要跳登录页」误判成已登录
     const settled = await ctx.awaitSettled();
-    if (deps.adapter.loginUrlPattern.test(settled.url)) {
+    if (isLoginPage(deps.adapter, settled)) {
       return {
         identity: 'unknown',
         channels: failedChannels(deps, checkedAt, 'login_required', CLIENT_LOGIN_REDIRECT_DETAIL),

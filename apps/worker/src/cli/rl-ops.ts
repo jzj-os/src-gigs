@@ -2,10 +2,11 @@ import { AppError, identityDigest, RlMonitorPayloadSchema, type Db } from '@os/c
 
 import type { createLogger } from '@os/core';
 
-import type {
-  RlBrowserManager,
-  RlSiteAdapter,
-  SafeContext,
+import {
+  isLoginPage,
+  type RlBrowserManager,
+  type RlSiteAdapter,
+  type SafeContext,
 } from '@os/collectors';
 import { RL_SITE_BROWSERS, RL_SITE_LABELS, RL_SITES, isRlSite } from '@os/shared';
 
@@ -131,7 +132,10 @@ export async function runRlLogin(
         await waitForConfirm();
       } else {
         // 只等页面地址离开登录页：不刷新、不导航，本人正在这个页面上登录
-        await ctx.waitForUrlToLeave(adapter.loginUrlPattern, options.waitForLogin);
+        await ctx.waitForLoginToClear(
+          { urlPattern: adapter.loginUrlPattern, htmlPattern: adapter.loginHtmlPattern },
+          options.waitForLogin,
+        );
       }
       return readAfterConfirm(ctx, adapter);
     },
@@ -157,17 +161,18 @@ async function openEntry(ctx: SafeContext, adapter: RlSiteAdapter): Promise<void
 }
 
 async function readAfterConfirm(ctx: SafeContext, adapter: RlSiteAdapter): Promise<AfterConfirm> {
-  let loggedIn: boolean;
+  let entry: { url: string; html: string };
   try {
-    await ctx.fetchHtml(adapter.entryUrl);
-    loggedIn = true;
+    entry = await ctx.fetchHtml(adapter.entryUrl);
   } catch (error) {
     if (!(error instanceof AppError) || error.code !== SESSION_EXPIRED) throw error;
-    loggedIn = false;
+    return { loggedIn: false, marker: null };
   }
-  if (!loggedIn || adapter.identity === null) return { loggedIn, marker: null };
+  // 地址没变但页面仍是登录表单（单页应用）：同样算未登录
+  if (isLoginPage(adapter, entry)) return { loggedIn: false, marker: null };
+  if (adapter.identity === null) return { loggedIn: true, marker: null };
   const page = await ctx.fetchHtml(adapter.identity.url);
-  return { loggedIn, marker: adapter.identity.read(page.html) };
+  return { loggedIn: true, marker: adapter.identity.read(page.html) };
 }
 
 async function finishLogin(

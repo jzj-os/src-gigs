@@ -54,11 +54,12 @@ export interface SafeContext {
     html: string;
   }>;
   /**
-   * 等页面地址离开 pattern 匹配的页面（如本人完成登录后离开登录页）。
-   * 只读取地址，不导航、不刷新——本人正在该页面上操作。返回 'left' 或 'timeout'。
+   * 等页面不再是登录页：地址离开 urlPattern，且（给出 htmlPattern 时）页面内容不再命中。
+   * 用于本人完成登录后页面自行跳转或切换。只读取地址与内容，不导航、不刷新——
+   * 本人正在这个页面上操作。返回 'left' 或 'timeout'。
    */
-  waitForUrlToLeave(
-    pattern: RegExp,
+  waitForLoginToClear(
+    login: { readonly urlPattern: RegExp; readonly htmlPattern?: RegExp },
     options?: { readonly timeoutMs?: number; readonly pollMs?: number },
   ): Promise<'left' | 'timeout'>;
 }
@@ -205,11 +206,14 @@ export function createSafeContext(
       }
       return { url: page.url(), html: await page.content() };
     },
-    async waitForUrlToLeave(pattern, options = {}) {
+    async waitForLoginToClear(login, options = {}) {
       const timeoutMs = options.timeoutMs ?? URL_LEAVE_TIMEOUT_MS;
       const pollMs = options.pollMs ?? URL_LEAVE_POLL_MS;
       const startedAt = Date.now();
-      while (pattern.test(page.url())) {
+      const onLoginPage = async (): Promise<boolean> =>
+        login.urlPattern.test(page.url()) ||
+        (login.htmlPattern !== undefined && login.htmlPattern.test(await page.content()));
+      while (await onLoginPage()) {
         if (Date.now() - startedAt >= timeoutMs) return 'timeout';
         await page.waitForTimeout(pollMs);
       }
